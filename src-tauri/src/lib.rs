@@ -202,6 +202,72 @@ async fn rclone_version(state: State<'_, RcloneState>) -> Result<String, String>
     .await
 }
 
+/// A place (account or folder on the Mac) as the interface sees it: no
+/// secrets, no rclone options.
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+struct Place {
+    id: String,
+    kind: accounts::Kind,
+    label: String,
+    /// The folder, for a folder on the Mac.
+    path: Option<String>,
+    /// False if the folder is gone (moved, renamed, drive not attached).
+    available: bool,
+}
+
+impl From<accounts::Account> for Place {
+    fn from(account: accounts::Account) -> Place {
+        let path = account.params.get("path").filter(|_| account.kind == accounts::Kind::Local).cloned();
+        let available = path.as_deref().is_none_or(|p| std::path::Path::new(p).is_dir());
+        Place { id: account.id, kind: account.kind, label: account.label, path, available }
+    }
+}
+
+/// Errors for the interface are keys of texts (`places.error.*`), never
+/// raw messages; the details go to the log.
+fn place_error(error: accounts::AccountError) -> String {
+    use accounts::{AccountError, FolderProblem};
+    match error {
+        AccountError::Folder(FolderProblem::NotAbsolute | FolderProblem::Missing) => "missing".into(),
+        AccountError::Folder(FolderProblem::NotAFolder) => "notAFolder".into(),
+        AccountError::Folder(FolderProblem::NotAllowed) => "notAllowed".into(),
+        other => {
+            eprintln!("{other}");
+            "failed".into()
+        }
+    }
+}
+
+fn accounts_of(state: &AccountsState) -> Result<Arc<accounts::Accounts>, String> {
+    state.0.clone().ok_or_else(|| "unavailable".to_owned())
+}
+
+#[tauri::command]
+async fn accounts_list(state: State<'_, AccountsState>) -> Result<Vec<Place>, String> {
+    let accounts = accounts_of(&state)?;
+    blocking(move || Ok(accounts.list().into_iter().map(Place::from).collect())).await
+}
+
+#[tauri::command]
+async fn account_add_folder(state: State<'_, AccountsState>, path: String) -> Result<Place, String> {
+    let accounts = accounts_of(&state)?;
+    blocking(move || accounts.add_folder(std::path::Path::new(&path)).map(Place::from).map_err(place_error)).await
+}
+
+/// Removes a place from Umzug. A folder on the Mac and its files stay
+/// where they are; only Umzug's entry (and any keychain item) goes.
+#[tauri::command]
+async fn account_remove(
+    state: State<'_, AccountsState>,
+    rclone: State<'_, RcloneState>,
+    id: String,
+) -> Result<(), String> {
+    let accounts = accounts_of(&state)?;
+    let rclone = rclone.get().ok();
+    blocking(move || accounts.remove(rclone.as_deref(), &id).map_err(place_error)).await
+}
+
 /// Runs file, process or keychain work on the blocking pool, so the main
 /// thread keeps drawing the window. A command without `async` runs on the
 /// main thread; see docs/entwicklung.md, "Befehle und Hauptthread". With
@@ -278,7 +344,10 @@ pub fn run() {
             set_menu_language,
             licence_text,
             system_locale,
-            rclone_version
+            rclone_version,
+            accounts_list,
+            account_add_folder,
+            account_remove
         ])
         .build(tauri::generate_context!())
         .expect("error while building tauri application")

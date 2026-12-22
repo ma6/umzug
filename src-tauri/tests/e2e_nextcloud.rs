@@ -42,7 +42,7 @@ struct Setup {
 
 fn set_up(tmp: &TempDir, nextcloud: &Nextcloud, cleanup: &mut Cleanup) -> Setup {
     let accounts = Accounts::load(tmp.0.join("accounts.json"), cleanup.store.clone()).unwrap();
-    let local = Account::new(Kind::Local, "Ordner auf dem Mac", BTreeMap::new());
+    let local = accounts.add_folder(&tmp.0.join("quelle")).unwrap();
     let remote = Account::new(
         Kind::Nextcloud,
         "Test-Nextcloud",
@@ -50,14 +50,13 @@ fn set_up(tmp: &TempDir, nextcloud: &Nextcloud, cleanup: &mut Cleanup) -> Setup 
     );
     cleanup.ids.push(local.id.clone());
     cleanup.ids.push(remote.id.clone());
-    accounts.add(local.clone(), Secrets::new()).unwrap();
     accounts.add(remote.clone(), Secrets::from([("pass".to_owned(), Secret::new(&nextcloud.pass))])).unwrap();
 
     let rclone = Rclone::start(&common::sidecar(), &tmp.0.join("app")).unwrap();
     accounts.activate(&rclone, &local.id).unwrap();
     accounts.activate(&rclone, &remote.id).unwrap();
     rclone.mark_source(&local.id);
-    let src_fs = format!("{}:{}", local.id, tmp.0.join("quelle").display());
+    let src_fs = accounts.fs(&local.id, "").unwrap();
     Setup { rclone, src_fs, dst_id: remote.id }
 }
 

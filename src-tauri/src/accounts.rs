@@ -13,7 +13,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
-use std::path::PathBuf;
+use std::path::{Component, Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -51,6 +51,15 @@ impl Kind {
         match self {
             Kind::OneDrive => Some("token"),
             Kind::Local | Kind::Nextcloud => None,
+        }
+    }
+
+    /// Options kept for Umzug only, never handed to rclone: a folder on the
+    /// Mac is part of the fs string, not an rclone option.
+    fn own_params(self) -> &'static [&'static str] {
+        match self {
+            Kind::Local => &["path"],
+            Kind::OneDrive | Kind::Nextcloud => &[],
         }
     }
 
@@ -99,6 +108,21 @@ pub enum AccountError {
     /// Not valid as given; the text names the field, never a value.
     Invalid(String),
     NotFound(String),
+    /// A folder on the Mac that cannot be used.
+    Folder(FolderProblem),
+}
+
+/// Why a folder on the Mac cannot be used. The interface turns each into
+/// a text that says what to do.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum FolderProblem {
+    /// Not an absolute path.
+    NotAbsolute,
+    Missing,
+    NotAFolder,
+    /// `/`, or Umzug's own data folder or a folder inside it.
+    NotAllowed,
 }
 
 impl fmt::Display for AccountError {
@@ -109,6 +133,7 @@ impl fmt::Display for AccountError {
             AccountError::Io(e) => write!(f, "account list: {e}"),
             AccountError::Invalid(m) => write!(f, "invalid account: {m}"),
             AccountError::NotFound(id) => write!(f, "no account {id}"),
+            AccountError::Folder(p) => write!(f, "folder cannot be used: {p:?}"),
         }
     }
 }
@@ -152,6 +177,64 @@ impl Accounts {
 
     pub fn get(&self, id: &str) -> Option<Account> {
         self.list.lock().expect("accounts lock").iter().find(|a| a.id == id).cloned()
+    }
+
+    /// Umzug's data folder: the one `accounts.json` lives in.
+    fn data_dir(&self) -> Option<&Path> {
+        self.file.parent()
+    }
+
+    /// Adds a folder on the Mac as a place, or returns the one that is
+    /// already there for the same folder. The folder is resolved to its
+    /// real path (links followed), so two ways to the same folder are one
+    /// place.
+    pub fn add_folder(&self, path: &Path) -> Result<Account, AccountError> {
+        if !path.is_absolute() {
+            return Err(AccountError::Folder(FolderProblem::NotAbsolute));
+        }
+        let real = match std::fs::canonicalize(path) {
+            Ok(real) => real,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Err(AccountError::Folder(FolderProblem::Missing)),
+            Err(e) => return Err(AccountError::Io(e)),
+        };
+        if !real.is_dir() {
+            return Err(AccountError::Folder(FolderProblem::NotAFolder));
+        }
+        let own = self.data_dir().and_then(|d| std::fs::canonicalize(d).ok());
+        if real.parent().is_none() || own.is_some_and(|own| real.starts_with(own)) {
+            return Err(AccountError::Folder(FolderProblem::NotAllowed));
+        }
+        let text = real.to_str().ok_or(AccountError::Folder(FolderProblem::NotAllowed))?.to_owned();
+        if let Some(existing) =
+            self.list().into_iter().find(|a| a.kind == Kind::Local && a.params.get("path") == Some(&text))
+        {
+            return Ok(existing);
+        }
+        let label = real.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| text.clone());
+        let account = Account::new(Kind::Local, label, BTreeMap::from([("path".to_owned(), text)]));
+        self.add(account.clone(), Secrets::new())?;
+        Ok(account)
+    }
+
+    /// rclone's fs string for `sub` (a relative path, may be empty) in
+    /// account `id`: below the folder for a folder on the Mac, below the
+    /// account's root otherwise.
+    pub fn fs(&self, id: &str, sub: &str) -> Result<String, AccountError> {
+        let account = self.get(id).ok_or_else(|| AccountError::NotFound(id.to_owned()))?;
+        let sub_path = Path::new(sub);
+        if !sub_path.components().all(|c| matches!(c, Component::Normal(_))) {
+            return Err(AccountError::Invalid("folder inside the account".into()));
+        }
+        match account.kind {
+            Kind::Local => {
+                let root = account.params.get("path").ok_or_else(|| AccountError::Invalid("folder".into()))?;
+                if sub.is_empty() {
+                    return Ok(format!("{id}:{root}"));
+                }
+                Ok(format!("{id}:{}", Path::new(root).join(sub_path).display()))
+            }
+            Kind::OneDrive | Kind::Nextcloud => Ok(format!("{id}:{sub}")),
+        }
     }
 
     /// Saves a new account: `secrets` to the keychain, the rest to
@@ -200,7 +283,7 @@ impl Accounts {
         for (k, v) in account.kind.fixed_params() {
             params.insert((*k).into(), Value::String((*v).into()));
         }
-        for (k, v) in &account.params {
+        for (k, v) in account.params.iter().filter(|(k, _)| !account.kind.own_params().contains(&k.as_str())) {
             params.insert(k.clone(), Value::String(v.clone()));
         }
         for (k, v) in &secrets {
@@ -334,6 +417,72 @@ mod tests {
         let mut bad = nextcloud();
         bad.id = "onedrive".into();
         assert!(matches!(accounts.add(bad, Secrets::new()), Err(AccountError::Invalid(_))));
+    }
+
+    /// A temp folder with an app data folder and a place to pick from.
+    fn folders(name: &str) -> (PathBuf, Accounts) {
+        let base = std::env::temp_dir().join(format!("umzug-folders-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        std::fs::create_dir_all(base.join("data")).unwrap();
+        std::fs::create_dir_all(base.join("Fotos 2019")).unwrap();
+        let accounts = Accounts::load(base.join("data/accounts.json"), Arc::new(MemoryStore::default())).unwrap();
+        (std::fs::canonicalize(&base).unwrap(), accounts)
+    }
+
+    #[test]
+    fn adds_a_folder_once_by_its_real_path() {
+        let (base, accounts) = folders("add");
+        let account = accounts.add_folder(&base.join("Fotos 2019")).unwrap();
+        assert_eq!(account.kind, Kind::Local);
+        assert_eq!(account.label, "Fotos 2019");
+        assert_eq!(account.params["path"], base.join("Fotos 2019").to_str().unwrap());
+
+        // The same folder again, also through a link or with a trailing
+        // "/.": no second place.
+        std::os::unix::fs::symlink(base.join("Fotos 2019"), base.join("Verknüpfung")).unwrap();
+        assert_eq!(accounts.add_folder(&base.join("Verknüpfung")).unwrap(), account);
+        assert_eq!(accounts.add_folder(&base.join("Fotos 2019/.")).unwrap(), account);
+        assert_eq!(accounts.list().len(), 1);
+
+        let on_disk = std::fs::read_to_string(base.join("data/accounts.json")).unwrap();
+        assert!(on_disk.contains("Fotos 2019"));
+        std::fs::remove_dir_all(&base).unwrap();
+    }
+
+    #[test]
+    fn refuses_folders_it_cannot_use() {
+        let (base, accounts) = folders("refuse");
+        std::fs::write(base.join("datei.txt"), b"x").unwrap();
+        let problem = |p: &Path| match accounts.add_folder(p) {
+            Err(AccountError::Folder(problem)) => problem,
+            other => panic!("{p:?}: {other:?}"),
+        };
+        assert_eq!(problem(Path::new("Fotos 2019")), FolderProblem::NotAbsolute);
+        assert_eq!(problem(&base.join("fehlt")), FolderProblem::Missing);
+        assert_eq!(problem(&base.join("datei.txt")), FolderProblem::NotAFolder);
+        assert_eq!(problem(Path::new("/")), FolderProblem::NotAllowed);
+        assert_eq!(problem(&base.join("data")), FolderProblem::NotAllowed);
+        std::fs::create_dir_all(base.join("data/innen")).unwrap();
+        assert_eq!(problem(&base.join("data/innen")), FolderProblem::NotAllowed);
+        assert!(accounts.list().is_empty());
+        std::fs::remove_dir_all(&base).unwrap();
+    }
+
+    #[test]
+    fn builds_fs_strings() {
+        let (base, accounts) = folders("fs");
+        let folder = accounts.add_folder(&base.join("Fotos 2019")).unwrap();
+        let root = base.join("Fotos 2019");
+        assert_eq!(accounts.fs(&folder.id, "").unwrap(), format!("{}:{}", folder.id, root.display()));
+        assert_eq!(accounts.fs(&folder.id, "Strand/Mai").unwrap(), format!("{}:{}/Strand/Mai", folder.id, root.display()));
+        for bad in ["../x", "/etc", "a/../../b"] {
+            assert!(matches!(accounts.fs(&folder.id, bad), Err(AccountError::Invalid(_))), "{bad}");
+        }
+        let cloud = nextcloud();
+        accounts.add(cloud.clone(), Secrets::from([("pass".to_owned(), Secret::new("x"))])).unwrap();
+        assert_eq!(accounts.fs(&cloud.id, "Umzug").unwrap(), format!("{}:Umzug", cloud.id));
+        assert!(matches!(accounts.fs("umzug_fehlt", ""), Err(AccountError::NotFound(_))));
+        std::fs::remove_dir_all(&base).unwrap();
     }
 
     #[test]
