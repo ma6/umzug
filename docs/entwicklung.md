@@ -5,15 +5,25 @@
 - Xcode Command Line Tools: `xcode-select --install`
 - Rust (stable): `brew install rust` oder über rustup
 - Node.js 22 oder neuer
-- Für die Lizenzen: `cargo install cargo-deny --locked` und
-  `cargo install cargo-about --locked --features cli`
+- Go (für den rclone-Sidecar): `brew install go`
+- Für die Lizenzen: `cargo install cargo-deny --locked`,
+  `cargo install cargo-about --locked --features cli` und
+  `go install github.com/google/go-licenses/v2@v2.0.1`
 
 ## Starten
 
 ```sh
 npm install
+scripts/build-rclone.sh   # einmalig, danach baut dev/build es bei Bedarf neu
 scripts/dev.sh
 ```
+
+`scripts/build-rclone.sh` baut rclone aus `sidecar/rclone/` nach
+`src-tauri/binaries/` (nicht im Git). Auch `cargo test` und `cargo clippy`
+brauchen die Datei, weil `tauri-build` `bundle.externalBin` beim Bauen
+prüft. `beforeDevCommand` und `beforeBuildCommand` rufen das Skript selbst
+auf; es baut nur neu, wenn sich `go.mod`, `go.sum` oder `main.go` geändert
+haben. Mehr in [build.md](build.md#rclone-sidecar).
 
 `scripts/dev.sh` startet `npm run tauri dev` mit einem Konfig-Overlay, damit
 Fenster, Dock und ⌘-Tab „Umzug (dev)“ zeigen. So lässt sich der Dev-Build

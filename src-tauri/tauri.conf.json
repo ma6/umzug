@@ -4,9 +4,9 @@
   "version": "0.1.0",
   "identifier": "com.martin-gude.umzug",
   "build": {
-    "beforeDevCommand": "npm run dev",
+    "beforeDevCommand": "scripts/build-rclone.sh && npm run dev",
     "devUrl": "http://localhost:1882",
-    "beforeBuildCommand": "npm run build",
+    "beforeBuildCommand": "scripts/build-rclone.sh && npm run build",
     "frontendDist": "../build"
   },
   "app": {
@@ -30,6 +30,7 @@
     "active": true,
     "targets": ["app", "dmg"],
     "createUpdaterArtifacts": true,
+    "externalBin": ["binaries/rclone"],
     "category": "Productivity",
     "shortDescription": "Copy all your files one to one from one cloud storage provider to another.",
     "copyright": "© 2026 Martin Gude, MIT License",

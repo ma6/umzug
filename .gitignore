@@ -12,6 +12,8 @@ vite.config.ts.timestamp-*
 # Rust / Tauri
 /src-tauri/target
 /src-tauri/gen/schemas
+# rclone sidecar, built by scripts/build-rclone.sh
+/src-tauri/binaries
 
 # Testdaten mit Rechten Dritter nie einchecken
 /testdata
