@@ -54,7 +54,8 @@ kein Abwägungsfall; im Zweifel anhalten und fragen.
 Tests, Probeläufe und Entwicklung laufen nur gegen Testkonten (eigenes
 OneDrive-Testkonto), eine Test-Nextcloud (lokal per Docker) oder den lokalen
 Ordner, **nie gegen echte Daten von Martin**. Zugangsdaten echter Konten
-werden in Tests nie verwendet, auch nicht lesend.
+werden in Tests nie verwendet, auch nicht lesend. Einrichtung und Schutz:
+[docs/testumgebung.md](docs/testumgebung.md).
 
 ## Projekt
 

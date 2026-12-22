@@ -9,6 +9,8 @@
 - Für die Lizenzen: `cargo install cargo-deny --locked`,
   `cargo install cargo-about --locked --features cli` und
   `go install github.com/google/go-licenses/v2@v2.0.1`
+- Für die Test-Nextcloud: Docker, z. B. Colima, siehe
+  [testumgebung.md](testumgebung.md)
 
 ## Starten
 
@@ -97,6 +99,7 @@ src-tauri/               Rust-Kern
   capabilities/          Rechte der Fenster
   deny.toml, about.toml  Lizenz-Allowlist (cargo-deny, cargo-about)
 scripts/                 dev.sh, release.sh, build-rclone.sh, Lizenzen, Icons, Cask
+test/nextcloud/          Test-Nextcloud per Docker (siehe testumgebung.md)
 sidecar/rclone/          Go-Modul des mitgelieferten rclone (siehe build.md)
 packaging/homebrew/      Vorlage des Homebrew-Casks
 ```
