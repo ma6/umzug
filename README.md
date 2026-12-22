@@ -111,8 +111,10 @@ runs straight from the `.dmg`, drag it to Applications first.
 - Umzug has no server, no account and no telemetry. Your files go
   straight from one provider through your Mac to the other.
 - Passwords and sign-in tokens are stored only in your macOS keychain:
-  never in files, logs, reports or command lines. There is no plain-text
-  rclone configuration file.
+  never in files, logs, reports or command lines. There is no rclone
+  configuration file at all; while Umzug runs, the built-in rclone keeps
+  your accounts in memory only. When a provider renews your sign-in, the
+  new token goes back to the keychain.
 - Umzug talks only to the providers you connect and, for updates, to
   GitHub.
 - At launch, it asks GitHub whether there is a new version

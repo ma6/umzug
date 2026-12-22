@@ -237,3 +237,38 @@ Einstellungen. Schlüssel, `latest.json` und Release: siehe
   stören sich nicht, weil alle Dateien die PID der App im Namen tragen.
 - **Ausgaben:** rclones stderr liegt nur im Speicher (letzte 200 Zeilen,
   `log_tail`), für Fehlermeldungen. Keine Logdatei.
+
+## Zugangsdaten
+
+Passwörter und Tokens liegen nur im Schlüsselbund (Regel 6 in `CLAUDE.md`).
+
+- **Speichern** (`src-tauri/src/secrets.rs`): ein generisches Passwort pro
+  Konto, Dienst `com.martin-gude.umzug.account`, Account = Kontoname
+  (`umzug_<id>`), Inhalt ein JSON-Objekt mit den geheimen Feldern
+  (OneDrive `token`, Nextcloud `pass`). Nicht über iCloud synchronisiert.
+  Werte stecken in `Secret`, das in `Debug` und `Display` nur `***` zeigt;
+  `expose()` nur dort, wo der Wert zu rclone muss.
+- **Konten** (`src-tauri/src/accounts.rs`): `accounts.json` im
+  App-Datenordner enthält nur, was nicht geheim ist (Art, Name, Server,
+  Anmeldename, Laufwerk). Welche Felder geheim sind, legt `Kind::secret_keys`
+  fest; `Accounts::add` lehnt ein geheimes Feld in `params` ab.
+- **Zu rclone:** `Accounts::activate` liest den Schlüsselbund und legt das
+  Konto mit `config/create` im Speicher von rclone an, über den Socket
+  (`obscure`, `nonInteractive`). Nie als Datei, Argument oder Umgebung.
+- **Erneuerte Tokens:** `Accounts::sync_tokens` vergleicht rclones Token
+  (`config/get`) mit dem Schlüsselbund und schreibt nur Änderungen: alle
+  10 Minuten (`lib.rs`), beim Beenden und nach jedem Job (ab #11/#12).
+- **Schwärzen** (`src-tauri/src/rclone/redact.rs`): Jedes Geheimnis, das
+  zu rclone geht, auch in rclones obskurierter Form, wird registriert und
+  in rclones stderr und in jedem Fehlertext durch `***` ersetzt; dazu
+  Muster wie `access_token`, `pass=`, `Bearer`.
+- **Test:** `tests/secrets_leak.rs` legt Testkonten unter dem Dienst
+  `com.martin-gude.umzug.test` an (werden am Ende gelöscht, auch wenn der
+  Test scheitert) und sucht die erfundenen Geheimnisse in rclones
+  Argumenten, Umgebung, Ausgabe, Fehlern und allen Dateien. Nie echte
+  Zugangsdaten in Tests.
+- **Dev-Build:** ad hoc signiert. Für Einträge, die eine frühere Version
+  angelegt hat, fragt macOS nach jedem Neubau einmal nach dem Zugriff
+  (Grund in [build.md](build.md#signatur)). Mit dem Zertifikat „Apple
+  Development“ fragt es nicht mehr.
+

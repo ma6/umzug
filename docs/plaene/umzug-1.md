@@ -55,8 +55,15 @@ Svelte-UI ──invoke──▶ Rust-Kern (Tauri) ──HTTP über Unix-Socket�
   Kindprozesse nicht mit dem Elternprozess). Ein laufender Job kopiert dabei
   höchstens weiter, er löscht nichts.
 - Erneuerte Microsoft-Tokens: rclone erneuert im Speicher; der Kern liest
-  nach jedem Job und alle 10 min `config/get`, vergleicht und schreibt bei
-  Änderung in den Schlüsselbund. Antworten von `config/*` werden nie geloggt.
+  nach jedem Job, alle 10 min und beim Beenden `config/get`, vergleicht und
+  schreibt bei Änderung in den Schlüsselbund. Antworten von `config/*`
+  werden nie geloggt. **Umgesetzt (#3):** ein Schlüsselbund-Eintrag pro
+  Konto (Dienst `com.martin-gude.umzug.account`, JSON mit den geheimen
+  Feldern), `accounts.json` nur mit dem Rest. Bekannte Geheimnisse, auch in
+  rclones obskurierter Form, werden in rclones Ausgabe und in jedem
+  Fehlertext geschwärzt. Befund: `config/create` für OneDrive antwortet mit
+  `nonInteractive` mit einer Rückfrage (Laufwerkstyp); #7 muss sie
+  beantworten oder `drive_id`/`drive_type` vorher setzen.
 - **Allowlist im Rust-Kern** (`src-tauri/src/rclone/allowlist.rs`, mit
   Test): nur `sync/copy`, `operations/copyfile` (= copyto),
   `operations/check`, `operations/hashsum`, lesende `operations/*`,
