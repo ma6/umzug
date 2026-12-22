@@ -94,6 +94,17 @@ grep -q '^TeamIdentifier=[A-Z0-9]\{10\}$' <<<"$details" ||
 requirement="$(codesign -d -r- "$app" 2>&1)"
 grep -q cdhash <<<"$requirement" &&
   fail "Die App ist an ihre Prüfsumme gebunden statt an das Zertifikat."
+# The rclone sidecar: signed by the same team, and the version we pinned.
+rclone="$app/Contents/MacOS/rclone"
+[[ -x "$rclone" ]] || fail "rclone fehlt im Bundle: $rclone"
+codesign --verify --strict "$rclone" || fail "Die Signatur von rclone ist ungültig."
+app_team="$(sed -n 's/^TeamIdentifier=//p' <<<"$details")"
+rclone_details="$(codesign -dv "$rclone" 2>&1)"
+[[ "$(sed -n 's/^TeamIdentifier=//p' <<<"$rclone_details")" == "$app_team" ]] ||
+  fail "rclone ist nicht mit demselben Zertifikat signiert wie die App."
+rclone_want="$(cd sidecar/rclone && go list -m -f '{{.Version}}' github.com/rclone/rclone)-umzug"
+[[ "$("$rclone" version | head -1)" == "rclone $rclone_want" ]] ||
+  fail "rclone im Bundle ist nicht $rclone_want."
 [[ -f "$dmg" ]] || fail "Keine .dmg: $dmg"
 [[ -f "$archive" && -f "$archive.sig" ]] || fail "Kein signiertes Update-Archiv: $archive"
 sha="$(shasum -a 256 "$dmg" | cut -d ' ' -f 1)"

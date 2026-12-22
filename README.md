@@ -128,11 +128,12 @@ system language and light or dark mode, unless you choose otherwise under
 
 ## Build from source
 
-You need the Xcode Command Line Tools, Rust (stable) and Node.js 22 or
+You need the Xcode Command Line Tools, Rust (stable), Go and Node.js 22 or
 newer. Then:
 
 ```sh
 npm install
+scripts/build-rclone.sh       # builds the included rclone from source
 scripts/dev.sh                # starts the app as "Umzug (dev)"
 ```
 

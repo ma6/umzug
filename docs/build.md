@@ -3,14 +3,15 @@
 ## Voraussetzungen
 
 Wie in [entwicklung.md](entwicklung.md): Xcode Command Line Tools, Rust
-(stable), Node.js 22+, `cargo-deny` und `cargo-about`. Einmalig
+(stable), Node.js 22+, Go, `cargo-deny`, `cargo-about` und `go-licenses`. Einmalig
 `npm install`.
 
 ## Lizenzhinweise
 
 `THIRD_PARTY_NOTICES.md` im Repo-Wurzelordner listet alles, was die App
 ausliefert: Rust-Crates (cargo-about, `src-tauri/about.toml`,
-`about.hbs`), npm-Pakete (nur `dependencies`) und feste Einträge in
+`about.hbs`), npm-Pakete (nur `dependencies`), die Go-Module im
+rclone-Sidecar samt Go-Standardbibliothek (go-licenses) und feste Einträge in
 `scripts/make-notices.mjs` (Sidecar-Programme, mitgelieferte Bibliotheken,
 Modelle, die die App lädt). Die Datei ist eingecheckt und wird gebündelt.
 
@@ -19,8 +20,8 @@ scripts/make-notices.sh
 ```
 
 Nach jeder Änderung an Abhängigkeiten neu erzeugen. `scripts/check-licenses.sh`
-warnt, wenn sich `package-lock.json` oder `Cargo.lock` seither geändert
-haben (Fingerabdruck im Kommentar oben in der Datei).
+warnt, wenn sich `package-lock.json`, `Cargo.lock` oder
+`sidecar/rclone/go.sum` seither geändert haben (Fingerabdruck im Kommentar oben in der Datei).
 
 ## Bauen
 
@@ -38,8 +39,45 @@ Ergebnis in `src-tauri/target/release/bundle/`:
 - `dmg/Umzug_<version>_aarch64.dmg`
 - mit Schlüssel: `macos/Umzug.app.tar.gz` und `.tar.gz.sig` (Update)
 
-**Im Bundle** (`Contents/`): `MacOS/` die App, `Resources/` mit `LICENSE`
-und `THIRD_PARTY_NOTICES.md`.
+**Im Bundle** (`Contents/`): `MacOS/` die App und `rclone`, `Resources/`
+mit `LICENSE` und `THIRD_PARTY_NOTICES.md`.
+
+## rclone-Sidecar
+
+Umzug bringt sein eigenes rclone mit (`Contents/MacOS/rclone`) und nutzt nie
+eins, das auf dem Mac installiert ist.
+
+- **Quelle:** `sidecar/rclone/` ist ein kleines Go-Modul. `main.go` ruft wie
+  das `main.go` von rclone `cmd.Main()` auf, bindet aber nur `rcd`,
+  `version` und die Backends `local`, `onedrive` und `webdav` ein. `crypt`
+  kommt über `fs/operations` mit (für `cryptcheck`), Umzug nutzt es nicht.
+  Alles andere (weitere Backends, `mount`, `serve`, Web-Oberfläche) ist
+  nicht im Binary.
+- **Version und Prüfsummen:** `go.mod` legt die rclone-Version fest,
+  `go.sum` die Prüfsumme jedes Moduls; Go prüft sie gegen die öffentliche
+  Prüfsummen-Datenbank. Das Binary meldet sich als `v<version>-umzug`, damit
+  es nie mit einem offiziellen Build verwechselt wird.
+- **Bauen:** `scripts/build-rclone.sh` baut für `darwin/arm64` nach
+  `src-tauri/binaries/rclone-aarch64-apple-darwin` (nicht im Git; Tauri
+  hängt das Ziel-Triple an `bundle.externalBin` an). `beforeDevCommand` und
+  `beforeBuildCommand` rufen es auf; es baut nur neu, wenn `go.mod`,
+  `go.sum` oder `main.go` neuer sind. `--verify` prüft Version, Plattform,
+  Backends und dass die rc-Befehle da sind, die Umzug braucht (startet dazu
+  kurz `rclone rcd` auf `127.0.0.1`, ohne Konten).
+- **Signatur:** Tauri signiert den Sidecar beim Bundle mit derselben
+  Identität und dem Hardened Runtime wie die App. `scripts/release.sh`
+  prüft danach Signatur, Team-ID und Version von `Contents/MacOS/rclone`.
+- **Version anheben** (rclone-Updates kommen nur mit App-Updates):
+
+  ```sh
+  cd sidecar/rclone
+  go get github.com/rclone/rclone@vX.Y.Z && go mod tidy
+  cd ../..
+  scripts/build-rclone.sh --verify
+  scripts/check-licenses.sh && scripts/make-notices.sh
+  ```
+
+  Die Release-Notes nennen die neue rclone-Version.
 
 **Lizenzpflichten:** GPL/AGPL/LGPL-Code nie in die App linken. Ein
 LGPL-Programm (z. B. ffmpeg ohne GPL-Teile) darf nur als eigenes
