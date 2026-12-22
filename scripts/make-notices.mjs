@@ -1,14 +1,17 @@
 // Assembles THIRD_PARTY_NOTICES.md; called by scripts/make-notices.sh.
-// Arguments: Rust part from cargo-about, npm JSON from license-checker.
+// Arguments: Rust part from cargo-about, npm JSON from license-checker, and
+// the work folder with the Go part (go.csv, go/, go-versions.txt,
+// go-stdlib-LICENSE, go-stdlib-version.txt from make-notices.sh).
 import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 
-const [rustPath, npmPath] = process.argv.slice(2);
+const [rustPath, npmPath, workDir] = process.argv.slice(2);
 const read = (path) => readFileSync(path, "utf8").trim();
 
 /** Fingerprint of the lock files; check-licenses.sh compares it. */
 const hash = createHash("sha256");
-for (const lock of ["package-lock.json", "src-tauri/Cargo.lock"]) hash.update(readFileSync(lock));
+for (const lock of ["package-lock.json", "src-tauri/Cargo.lock", "sidecar/rclone/go.sum"]) hash.update(readFileSync(lock));
 const fingerprint = hash.digest("hex").slice(0, 16);
 
 const fence = (text) => "```text\n" + text.replaceAll("```", "'''") + "\n```";
@@ -31,6 +34,51 @@ const npmPart = [...byLicence.values()]
   )
   .join("\n\n");
 
+// Go: one row per package path in go.csv (path,url,licence). go-licenses
+// saves each licence under go/<path>/; versions come from `go list -m all`.
+const versions = new Map(
+  read(join(workDir, "go-versions.txt"))
+    .split("\n")
+    .map((line) => line.split(" "))
+    .filter((parts) => parts.length === 2),
+);
+const moduleOf = (path) => {
+  let best = "";
+  for (const mod of versions.keys()) if ((path === mod || path.startsWith(mod + "/")) && mod.length > best.length) best = mod;
+  return best || path;
+};
+const licenceText = (path) => {
+  const dir = join(workDir, "go", path);
+  if (!existsSync(dir)) return null;
+  const files = readdirSync(dir).filter((f) => /^(licen[cs]e|copying|notice)/i.test(f)).sort();
+  return files.length ? files.map((f) => read(join(dir, f))).join("\n\n") : null;
+};
+const goGroups = new Map();
+const seenModules = new Set();
+for (const line of read(join(workDir, "go.csv")).split("\n")) {
+  const [path, , licence] = line.split(",");
+  if (!path) continue;
+  const mod = moduleOf(path);
+  if (seenModules.has(mod)) continue;
+  seenModules.add(mod);
+  const text = licenceText(path);
+  const key = `${licence}\n${text ?? ""}`;
+  if (!goGroups.has(key)) goGroups.set(key, { licence, text, modules: [] });
+  goGroups.get(key).modules.push(`${mod} ${versions.get(mod) ?? ""}`.trim());
+}
+const goPart = [...goGroups.values()]
+  .sort((a, b) => a.licence.localeCompare(b.licence) || a.modules[0].localeCompare(b.modules[0]))
+  .map(
+    (g) =>
+      `### ${g.licence}\n\nUsed by:\n${g.modules.sort().map((m) => `- ${m}`).join("\n")}\n\n${
+        g.text ? fence(g.text) : "Licence text not included in the module."
+      }`,
+  )
+  .join("\n\n");
+const goStdlib = `### BSD-3-Clause\n\nUsed by:\n- Go standard library and runtime (${read(
+  join(workDir, "go-stdlib-version.txt"),
+)})\n\n${fence(read(join(workDir, "go-stdlib-LICENSE")))}`;
+
 const out = `# Third-party notices
 
 Umzug is MIT-licensed (see LICENSE). It contains or uses the software
@@ -42,6 +90,17 @@ and models listed below, each under its own licence.
      the app downloads. Each with source, version and full licence text. -->
 
 ${read(rustPath)}
+
+## rclone and its Go modules
+
+Umzug ships its own build of [rclone](https://rclone.org) (\`Contents/MacOS/rclone\`),
+${versions.get("github.com/rclone/rclone")}, built from source with only the
+backends Umzug uses (see sidecar/rclone in the source code). Below are the
+licences of every Go module linked into it.
+
+${goPart}
+
+${goStdlib}
 
 ## npm packages
 

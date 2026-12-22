@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # Checks that every dependency we ship has a license compatible with MIT.
 # Rust: cargo-deny (policy in src-tauri/deny.toml). npm: production deps only,
-# because dev tooling is not shipped. Runs locally, no CI needed.
+# because dev tooling is not shipped. Go: the modules linked into the rclone
+# sidecar (sidecar/rclone), for the platform we build. Runs locally, no CI
+# needed.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -18,8 +20,23 @@ echo "Rust-Abhängigkeiten …"
 echo "npm-Abhängigkeiten (nur die ausgelieferten) …"
 npx --yes license-checker-rseidelsohn@4 --production --excludePrivatePackages --onlyAllow "$ALLOW" --summary
 
+echo "Go-Module des rclone-Sidecars …"
+GO_LICENSES="$(command -v go-licenses || echo "$(go env GOPATH 2>/dev/null)/bin/go-licenses")"
+if [[ ! -x "$GO_LICENSES" ]]; then
+  echo "go-licenses fehlt. Installiere es mit: go install github.com/google/go-licenses/v2@v2.0.1" >&2
+  exit 1
+fi
+# Our own module has no licence file of its own: it is covered by LICENSE.
+# go-licenses warns about assembly files it cannot follow; only errors count.
+if ! out="$(cd sidecar/rclone && GOOS=darwin GOARCH=arm64 CGO_ENABLED=0 "$GO_LICENSES" check . \
+  --ignore github.com/ma6/umzug --allowed_licenses="${ALLOW//;/,}" 2>&1)"; then
+  grep -E '^[EF][0-9]' <<<"$out" >&2 || echo "$out" >&2
+  echo "Go-Module mit nicht erlaubter oder unbekannter Lizenz, siehe oben." >&2
+  exit 1
+fi
+
 # THIRD_PARTY_NOTICES.md notes a fingerprint of the lock files it was made from.
-FINGERPRINT="$(cat package-lock.json src-tauri/Cargo.lock | shasum -a 256 | cut -c1-16)"
+FINGERPRINT="$(cat package-lock.json src-tauri/Cargo.lock sidecar/rclone/go.sum | shasum -a 256 | cut -c1-16)"
 if ! grep -q "lock files $FINGERPRINT" THIRD_PARTY_NOTICES.md 2>/dev/null; then
   echo "Warnung: THIRD_PARTY_NOTICES.md ist veraltet. Neu erzeugen mit scripts/make-notices.sh" >&2
 fi
