@@ -1,0 +1,45 @@
+# Written by scripts/update-cask.sh in github.com/ma6/muster; edit the
+# template there (packaging/homebrew/muster.rb.template), not this file.
+cask "muster" do
+  version "@VERSION@"
+  sha256 "@SHA256@"
+
+  url "https://github.com/ma6/muster/releases/download/v#{version}/Muster_#{version}_aarch64.dmg"
+  name "Muster"
+  desc "Description of the app"
+  homepage "https://github.com/ma6/muster"
+
+  livecheck do
+    url :url
+    strategy :github_latest
+  end
+
+  # Muster updates itself; brew upgrade leaves it to the app.
+  auto_updates true
+  depends_on arch: :arm64
+  depends_on macos: :ventura
+
+  app "Muster.app"
+
+  # Not notarised: without this, macOS blocks the app after every install
+  # and update until "Open Anyway" in System Settings. Said in the caveats.
+  postflight_steps do
+    run "/usr/bin/xattr",
+        args:           ["-dr", "com.apple.quarantine", "{{appdir}}/Muster.app"],
+        writable_paths: ["{{appdir}}/Muster.app"]
+  end
+
+  zap trash: [
+    "~/Library/Application Support/com.martin-gude.muster",
+    "~/Library/Caches/com.martin-gude.muster",
+    "~/Library/Preferences/com.martin-gude.muster.plist",
+    "~/Library/Saved Application State/com.martin-gude.muster.savedState",
+    "~/Library/WebKit/com.martin-gude.muster",
+  ]
+
+  caveats <<~EOS
+    Muster is not notarised by Apple. This cask removes the quarantine
+    flag from Muster.app, so macOS opens it without asking. Install it
+    only if you trust github.com/ma6/muster.
+  EOS
+end

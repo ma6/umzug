@@ -1,0 +1,39 @@
+[package]
+name = "muster"
+version = "0.1.0"
+description = "Muster: description of the app"
+authors = ["Martin Gude"]
+license = "MIT"
+repository = "https://github.com/ma6/muster"
+edition = "2024"
+
+[lib]
+# The `_lib` suffix keeps the lib name apart from the bin name (cargo#8519).
+name = "muster_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = ["macos-private-api"] }
+tauri-plugin-opener = "2"
+tauri-plugin-os = "2"
+tauri-plugin-store = "2"
+tauri-plugin-dialog = "2"
+tauri-plugin-updater = "2"
+tauri-plugin-process = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sys-locale = "0.3.2"
+
+# https://tauri.app/concept/size/#cargo-configuration
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = 3
+panic = "abort"
+strip = true
+
+[target.'cfg(target_os = "macos")'.dependencies]
+window-vibrancy = "0.8.1"

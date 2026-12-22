@@ -1,0 +1,104 @@
+# Sprache und Texte
+
+Alle Texte der App (Oberfläche, Menü, Fehlermeldungen, Dateien, die sie schreibt) folgen dem
+[Writing-Guide von Dessau](https://dessau.ma6.me/libs/dessau/reference/writing.html).
+Diese Datei fasst die Regeln für dieses Projekt zusammen und legt fest, was
+Dessau dem Produkt überlässt (Ebene 3: Produkt-Stimme).
+
+Die Texte liegen in [`src/lib/i18n/de.json`](../src/lib/i18n/de.json) und
+[`src/lib/i18n/en.json`](../src/lib/i18n/en.json). Die Texte des nativen Menüs
+stehen in [`src-tauri/src/menu.rs`](../src-tauri/src/menu.rs).
+
+Die Projektdoku in `docs/` ist deutsch. Ausnahme ist die
+[`README.md`](../README.md): Sie ist englisch, weil sie die einzige Info für
+Nutzende ist. Sie nutzt die englischen Begriffe aus dem Glossar und
+`en.json` genau so, wie sie in der App stehen.
+
+## Produkt-Stimme (Festlegungen für dieses Projekt)
+
+- **Anrede:** „Du“, kollegial. Auf Englisch knapp und direkt mit „you“.
+  Die Anrede wird nie gemischt.
+- **Ton:** ruhig und sachlich. Keine Ausrufezeichen, keine Alarmwörter,
+  kein „leider“, keine Schuldzuweisung.
+- **Sprachen:** Deutsch und Englisch. Jeder Text existiert in beiden
+  Dateien, ein Test prüft das.
+- **Englisch ist britisch:** -ise (recognise, minimise), colour, licence
+  als Nomen, license als Verb. Das gilt für App, Menü, README und
+  Release-Notizen. Ausnahme sind maschinenlesbare Kennungen in Dateiformaten.
+
+## Regeln aus Dessau, kurz
+
+1. Klar statt originell: ein Gedanke pro Satz, aktiv, konkret.
+2. Nur so viel Text, wie die Entscheidung braucht.
+3. Ein Begriff pro Konzept (siehe Glossar unten), keine Synonyme zur
+   Abwechslung.
+4. Beschreiben, was die Person tut oder erlebt, nicht was das System tut.
+   „Deine Datei ist gespeichert“, nicht „Das System hat … persistiert“.
+5. Sagen, was als Nächstes zu tun ist, besonders bei Fehlern und leeren
+   Zuständen.
+6. Keine Großbuchstaben als Gestaltungsmittel.
+7. Geschlechtergerecht: neutrale Begriffe („Nutzende“, „wer eine Datei
+   öffnet …“). Kein generisches Maskulinum.
+   Gendersternchen nur als Notlösung. Englisch: singular „they“.
+
+## Elemente
+
+| Element | Regel | Beispiel |
+|---|---|---|
+| Button | Verb, das die Handlung nennt. Kein „OK“, „Ja“, „Bestätigen“. | „Datei speichern“ |
+| Button mit Folgeschritt | endet mit „…“ | „Einstellungen …“, „Datei auswählen …“ |
+| Auslassungspunkte | Deutsch: vor „…“ steht ein schmales geschütztes Leerzeichen (U+202F), nie ein normales: Abstand wie im Duden, aber kein Umbruch davor. Englisch: „…“ direkt am Wort, nur nach einem Doppelpunkt als Platzhalter mit Leerzeichen („Name: …“). Tests in `i18n.test.ts` und in `menu.rs` prüfen das. | „Öffnen …“ / „Open…“ |
+| Großschreibung, Englisch | Title Case (Chicago, wie Apple) für Menüpunkte, Buttons, Einträge in Kontextmenüs, Fenstertitel und Titel eigener Dialoge: kleine Wörter (a, an, the, and, or, to, of, in, on, for, as, at, by, from, with) klein, außer am Anfang. Satzschreibung für Fragen und Sätze in Rückfragen, Überschriften im Inhalt, Beschriftungen, Optionen, Hinweise, Status und Fließtext. Zugängliche Namen folgen dem sichtbaren Text. | „Check Now“, „Show Third-Party Licences“ / „Colour scheme“, „Checking for updates…“ |
+| Umbruch in Buttons | Beschriftungen brechen nie um (`white-space: nowrap` in `base.css`); wird es eng, bricht die Reihe der Buttons als Ganzes um | |
+| Beschriftung | Nomen, keine Frage, nie nur Platzhalter | „Farbschema“ |
+| Pflichtfeld | in Worten markieren: „(erforderlich)“ | |
+| Hinweis | Regel oder Format vorher nennen, nicht die Beschriftung wiederholen | „„System“ folgt der Einstellung deines Betriebssystems.“ |
+| Fehler | erst was nicht geht, dann was zu tun ist; sagen, ob Eingaben erhalten bleiben | „Muster konnte nicht nach Updates suchen. Prüf deine Internetverbindung und versuch es noch einmal.“ |
+| Laden | sagen, was passiert, und in der Live-Region ansagen (`announce()`) | „Suche nach Updates …“ |
+| Leerer Zustand | Zweck erklären und erste Handlung anbieten | |
+| Löschen | kein „Sind Sie sicher?“; Umfang und Folge nennen; Abbrechen sagt, was stattdessen passiert | „Eintrag löschen“ / „Eintrag behalten“ |
+| Erfolg | bestätigen, was passiert ist und wo das Ergebnis liegt | „Gespeichert in Dokumente/Bericht.md“ |
+
+## Zahlen, Zeiten, Größen
+
+Immer über [`src/lib/format.ts`](../src/lib/format.ts), nie von Hand:
+
+- Zahlen und Prozente mit den Trennzeichen der Sprache.
+- Zwischen Zahl und Einheit steht ein schmales geschütztes Leerzeichen
+  (U+202F). Nicht „aufräumen“.
+- 24-Stunden-Zeit in beiden Sprachen.
+- In Dateien, die Maschinen lesen, stehen maschinenlesbare Werte
+  (ISO-Datum, Anteil als Bruch), nicht formatierte.
+
+## Barrierefreiheit in Texten
+
+- Linktext sagt, wohin der Link führt. Nie „hier klicken“.
+- Der zugängliche Name enthält die sichtbare Beschriftung.
+- Steuerelemente nur mit Symbol brauchen einen zugänglichen Namen.
+- Jeder Status hat ein Wort, nie nur eine Farbe oder einen Punkt.
+- Keine Verweise auf Positionen („der Kasten rechts“).
+- Fachbegriffe beim ersten Auftreten erklären.
+
+## Beispieldaten
+
+Erfundene Namen mit Umlauten und Sonderzeichen, etwa „Søren Kühn“ oder
+„Łucja Wiśniewska“. Nie echte Personen, auch nicht in Tests, Screenshots oder
+Commit-Nachrichten. Kein Lorem ipsum.
+
+## Glossar
+
+Ein Begriff pro Konzept. Neue Begriffe hier eintragen, bevor sie in der App
+auftauchen.
+
+| Deutsch | Englisch | Bedeutung |
+|---|---|---|
+| Muster | Muster | Name der App, in allen Sprachen gleich, wird nicht übersetzt |
+| Einstellungen | Settings | eigenes Fenster, ⌘, |
+| Datei (Menü) | File | Menü mit Fenster- und Dateibefehlen; heißt im heutigen macOS „Datei“, nicht mehr „Ablage“ |
+| Darstellung | appearance | Bereich der Einstellungen (Farbschema, Sprache); Menü „Darstellung“ |
+| Farbschema | colour scheme | System, Hell oder Dunkel |
+| Sprache der Oberfläche | interface language | die Sprache der App selbst; Standard „System“ |
+| Update | update | eine neue Version der App, die sie selbst lädt und installiert |
+| Nach Updates suchen | check for updates | bei GitHub nach einer neuen Version fragen; beim Start oder mit „Jetzt suchen“ |
+| Neuerungen | what’s new | die Release-Notes einer Version auf GitHub |
+| Drittlizenzen | third-party licences | Lizenzen aller mitgelieferten Software, im Fenster „Über“ |

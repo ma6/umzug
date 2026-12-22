@@ -1,0 +1,81 @@
+{
+  "app": {
+    "name": "Muster"
+  },
+  "sidebar": {
+    "label": "Sidebar"
+  },
+  "home": {
+    "title": "Welcome",
+    "empty": "Muster is taking shape here. Colour scheme, language and updates are in Settings.",
+    "openSettings": "Settings…"
+  },
+  "settings": {
+    "title": "Settings",
+    "sections": {
+      "label": "Settings sections"
+    }
+  },
+  "appearance": {
+    "title": "Appearance",
+    "intro": "How Muster looks. The settings apply to all windows.",
+    "colourScheme": {
+      "label": "Colour scheme",
+      "system": "System",
+      "light": "Light",
+      "dark": "Dark",
+      "hint": "“System” follows your operating system’s setting."
+    },
+    "language": {
+      "label": "Interface language",
+      "hint": "Applies to all windows and the menu.",
+      "system": "System ({language})",
+      "de": "Deutsch",
+      "en": "English"
+    }
+  },
+  "about": {
+    "title": "About Muster",
+    "version": "Version {version}",
+    "tagline": "A short description of the app.",
+    "licence": "© 2026 Martin Gude. Released under the MIT License.",
+    "showLicense": "Show Licence",
+    "showNotices": "Show Third-Party Licences",
+    "unavailable": "The text could not be loaded. You can also find it in the app under Contents/Resources.",
+    "github": "Muster on GitHub",
+    "website": "martin-gude.com",
+    "opensInBrowser": "Opens in your browser"
+  },
+  "update": {
+    "title": "Updates",
+    "intro": "Muster can download and install new versions by itself. Your data and settings are kept.",
+    "auto": {
+      "label": "Check for updates at launch",
+      "hint": "Muster asks GitHub for the latest version. Nothing about you is sent."
+    },
+    "current": "Installed: version {version}",
+    "checkNow": "Check Now",
+    "checking": "Checking for updates…",
+    "upToDate": "Muster is up to date.",
+    "available": "Version {version} is available",
+    "install": "Install",
+    "notes": "What’s New",
+    "downloading": "Downloading version {version}… {percent}",
+    "restarting": "Update installed. Muster restarts.",
+    "retry": "Try Again",
+    "busy": {
+      "title": "Restart Muster?",
+      "running": "Something is still running. Restarting stops it, and you need to start it again later.",
+      "unsaved": "Something is not saved yet. Restarting loses it.",
+      "confirm": "Restart Anyway",
+      "cancel": "Later"
+    },
+    "error": {
+      "check": "Muster could not check for updates. Check your internet connection and try again.",
+      "readOnly": "Muster runs straight from the .dmg and cannot be replaced there. Drag Muster to your Applications folder and open it from there.",
+      "permission": "Muster may not replace itself. Download the new version as a .dmg from GitHub and install it by hand.",
+      "signature": "The update is not signed correctly and was not installed. Download the new version as a .dmg from GitHub.",
+      "other": "The update did not work. Try again later or download the new version as a .dmg from GitHub."
+    }
+  }
+}

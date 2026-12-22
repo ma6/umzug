@@ -1,0 +1,143 @@
+/*
+ * Settings window: every section is built from the same pieces, as in
+ * the macOS System Settings. A section is a `.pane`: title, intro, then
+ * groups of rows.
+ *
+ *   .rows-group   a group: optional .rows__title, the .rows, optional .rows__note
+ *   .rows         the rounded box, a <ul> of rows
+ *   .row          one row: label left, control right
+ *   .row--link    a row that opens a subpage (button with .chevron)
+ *   .row__text    left column of a row with more than one line
+ *   .row__label   the name in a row; .row__hint the line below it
+ *   .row__meta    secondary value on the right of a link row
+ *   .row__actions buttons on the right
+ *
+ * Only for the settings window: everything sits under `.settings`.
+ */
+
+.settings .pane {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.settings .rows-group {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.settings .rows__title {
+  padding: 0 var(--space-2);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  color: var(--text-secondary);
+}
+
+.settings .rows__note {
+  padding: 0 var(--space-2);
+  font-size: var(--font-size-sm);
+  color: var(--text-secondary);
+}
+
+.settings .rows {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-radius: var(--radius-lg);
+  background: var(--surface-raised);
+  box-shadow: 0 0 0 var(--border-width) var(--separator);
+  overflow: hidden;
+}
+
+.settings .rows > li + li,
+.settings .rows > .row + .row {
+  border-top: var(--border-width) solid var(--separator);
+}
+
+.settings .row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: calc(var(--control-height) + var(--space-3));
+  padding: var(--space-1) var(--space-4);
+}
+
+.settings .row > label {
+  flex: 0 0 auto;
+  min-width: 9rem;
+}
+
+.settings .row > input:not([type="checkbox"]),
+.settings .row > select {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.settings .row--link {
+  width: 100%;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: var(--text);
+  text-align: left;
+  cursor: default;
+  transition: background var(--duration-fast) var(--easing);
+}
+
+.settings .row--link:hover,
+.settings .row--link:active {
+  background: var(--surface-sunken);
+}
+
+.settings .row--link .chevron {
+  transition: transform var(--duration-fast) var(--easing);
+}
+
+.settings .row--link:hover .chevron {
+  transform: translateX(2px);
+}
+
+.settings .row__text {
+  display: grid;
+  flex: 1;
+  gap: var(--space-1);
+  min-width: 0;
+  padding: var(--space-2) 0;
+}
+
+.settings .row__label {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.settings .row__text > .row__label {
+  font-weight: var(--font-weight-medium);
+}
+
+.settings .row__hint {
+  font-size: var(--font-size-sm);
+  color: var(--text-secondary);
+}
+
+.settings .row__meta {
+  font-size: var(--font-size-sm);
+  color: var(--text-secondary);
+}
+
+.settings .row__meta--failed {
+  color: var(--status-error);
+}
+
+.settings .row__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  flex: none;
+}
+
+.settings .chevron {
+  font-size: var(--font-size-lg);
+  color: var(--text-secondary);
+}

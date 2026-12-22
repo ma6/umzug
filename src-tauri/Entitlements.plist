@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <!-- Tauri signs with the hardened runtime. Its library validation loads
+       only libraries with the app's team ID. If the app ever ships a
+       dynamic library (Frameworks/*.dylib) that is signed differently,
+       add com.apple.security.cs.disable-library-validation here; ad hoc
+       builds have no team ID, so the library would fail only in the
+       bundle, never in `tauri dev`. -->
+</dict>
+</plist>

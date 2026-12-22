@@ -1,0 +1,121 @@
+/*
+ * Semantic design tokens: platform-neutral defaults.
+ *
+ * Components use ONLY these variables, never literal values. Each platform
+ * theme (platform/macos.css, later windows.css and linux.css) overrides them
+ * for [data-platform="…"], in light and dark.
+ *
+ * Contrast targets (Dessau): text >= 4.5:1, borders and focus >= 3:1.
+ */
+
+:root {
+  /* Type */
+  --font-ui: system-ui, -apple-system, "Segoe UI Variable", "Segoe UI", Cantarell, "Noto Sans", sans-serif;
+  --font-mono: ui-monospace, "SF Mono", "Cascadia Mono", "DejaVu Sans Mono", Menlo, monospace;
+  --font-size-sm: 0.846rem;
+  --font-size-md: 1rem;
+  --font-size-lg: 1.231rem;
+  --font-size-xl: 1.538rem;
+  --font-weight-regular: 400;
+  --font-weight-medium: 500;
+  --font-weight-semibold: 600;
+  --line-height: 1.45;
+  --line-height-tight: 1.2;
+  --line-height-reading: 1.65;
+  --measure: 68ch;
+  --root-font-size: 14px;
+
+  /* Space: 4px base */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+
+  /* Shape */
+  --radius-sm: 4px;
+  --radius: 6px;
+  --radius-lg: 10px;
+  --border-width: 1px;
+  --focus-width: 3px;
+
+  /* Controls */
+  --control-height: 30px;
+  --control-padding-x: 12px;
+
+  /* Layout */
+  --sidebar-width: 232px;
+  --titlebar-height: 0px;
+
+  /* Motion */
+  --duration-fast: 120ms;
+  --duration-base: 200ms;
+  /* A page sliding in, e.g. a subpage in Settings. */
+  --duration-page: 320ms;
+  --easing: cubic-bezier(0.2, 0, 0, 1);
+
+  /* Colour: light */
+  --window: #f3f3f3;
+  --sidebar: #ebebeb;
+  --surface: #ffffff;
+  --surface-raised: #ffffff;
+  --surface-sunken: #f5f5f5;
+  --text: #1a1a1a;
+  --text-secondary: #5c5c5c;
+  --separator: #d6d6d6;
+  --border-control: #8a8a8a;
+  --accent: #0a5fc2;
+  --accent-text: #ffffff;
+  --focus-ring: #0a5fc2;
+  /* Accent as text or line on window and surfaces, at least 4.5:1. */
+  --accent-ink: #0a5fc2;
+  --selection: #cfe0f7;
+  --status-success: #1b7a35;
+  --status-warning: #8a5a00;
+  --status-error: #c0262d;
+  --status-info: #00708a;
+}
+
+:root[data-theme="dark"] {
+  --window: #202020;
+  --sidebar: #2a2a2a;
+  --surface: #1c1c1c;
+  --surface-raised: #2b2b2b;
+  --surface-sunken: #161616;
+  --text: #f2f2f2;
+  --text-secondary: #ababab;
+  --separator: #3d3d3d;
+  --border-control: #8c8c8c;
+  --accent: #1a6fd1;
+  --accent-text: #ffffff;
+  --focus-ring: #6aaef5;
+  --accent-ink: #6aaef5;
+  --selection: #1f4a7a;
+  --status-success: #5fd07a;
+  --status-warning: #f2b544;
+  --status-error: #ff7a73;
+  --status-info: #5ec8e0;
+}
+
+@media (prefers-contrast: more) {
+  :root {
+    --text-secondary: #3d3d3d;
+    --separator: #8a8a8a;
+    --border-control: #5c5c5c;
+  }
+  :root[data-theme="dark"] {
+    --text-secondary: #d0d0d0;
+    --separator: #8c8c8c;
+    --border-control: #b0b0b0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --duration-fast: 0ms;
+    --duration-base: 0ms;
+    --duration-page: 0ms;
+  }
+}

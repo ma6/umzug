@@ -1,0 +1,182 @@
+mod menu;
+
+use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindowBuilder};
+
+const SETTINGS_WINDOW: &str = "settings";
+const ABOUT_WINDOW: &str = "about";
+
+/// Sections of the settings window, see routes/settings/+page.svelte.
+const SETTINGS_SECTIONS: [&str; 2] = ["appearance", "updates"];
+
+/// Opens the settings window, or focuses it if it is already open; with
+/// `section`, at that section. The frontend passes the translated title.
+#[tauri::command]
+fn open_settings(app: AppHandle, title: Option<String>, section: Option<String>) -> Result<(), String> {
+    show_settings(&app, title.as_deref(), section.as_deref()).map_err(|e| e.to_string())
+}
+
+fn show_settings(app: &AppHandle, title: Option<&str>, section: Option<&str>) -> tauri::Result<()> {
+    use tauri::Emitter;
+    let section = section.filter(|s| SETTINGS_SECTIONS.contains(s));
+    if let Some(window) = app.get_webview_window(SETTINGS_WINDOW) {
+        if let Some(section) = section {
+            window.emit_to(SETTINGS_WINDOW, "settings://section", section)?;
+        }
+        window.show()?;
+        window.set_focus()?;
+        return Ok(());
+    }
+    let url = match section {
+        Some(section) => format!("settings?section={section}"),
+        None => "settings".into(),
+    };
+    WebviewWindowBuilder::new(app, SETTINGS_WINDOW, WebviewUrl::App(url.into()))
+        .title(title.unwrap_or("Settings"))
+        .inner_size(720.0, 500.0)
+        .min_inner_size(600.0, 400.0)
+        .resizable(true)
+        .minimizable(false)
+        .maximizable(false)
+        .build()?;
+    Ok(())
+}
+
+/// Opens the About window with version and licences, or focuses it.
+#[tauri::command]
+fn open_about(app: AppHandle, title: Option<String>) -> Result<(), String> {
+    show_about(&app, title.as_deref()).map_err(|e| e.to_string())
+}
+
+fn show_about(app: &AppHandle, title: Option<&str>) -> tauri::Result<()> {
+    if let Some(window) = app.get_webview_window(ABOUT_WINDOW) {
+        window.show()?;
+        window.set_focus()?;
+        return Ok(());
+    }
+    let fallback = format!("About {}", menu::APP_NAME);
+    WebviewWindowBuilder::new(app, ABOUT_WINDOW, WebviewUrl::App("about".into()))
+        .title(title.unwrap_or(&fallback))
+        // Compact at first; the page fits the height to its content and
+        // grows the window while a licence text is shown.
+        .inner_size(520.0, 400.0)
+        .min_inner_size(420.0, 300.0)
+        .resizable(true)
+        .minimizable(false)
+        .maximizable(false)
+        .build()?;
+    Ok(())
+}
+
+/// Rebuilds the native menu in the chosen UI language.
+#[tauri::command]
+fn set_menu_language(app: AppHandle, lang: String) -> Result<(), String> {
+    let menu = menu::build(&app, menu::Lang::parse(&lang)).map_err(|e| e.to_string())?;
+    app.set_menu(menu).map_err(|e| e.to_string())?;
+    Ok(())
+}
+
+/// The app's own licence ("license") or the third-party notices ("notices"),
+/// read from the bundle; during development from the repository.
+#[tauri::command]
+async fn licence_text(app: AppHandle, kind: String) -> Result<String, String> {
+    let name = match kind.as_str() {
+        "license" => "LICENSE",
+        "notices" => "THIRD_PARTY_NOTICES.md",
+        _ => return Err("unknown licence text".into()),
+    };
+    let bundled = app
+        .path()
+        .resolve(name, tauri::path::BaseDirectory::Resource)
+        .ok()
+        .filter(|p| p.is_file());
+    let path = bundled.unwrap_or_else(|| std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join(name));
+    blocking(move || std::fs::read_to_string(&path).map_err(|e| e.to_string())).await
+}
+
+/// The language of the operating system. The webview's navigator.language
+/// follows the app bundle instead, so the frontend asks here.
+#[tauri::command]
+fn system_locale() -> String {
+    sys_locale_lang()
+}
+
+fn sys_locale_lang() -> String {
+    sys_locale::get_locale().unwrap_or_else(|| "en".into())
+}
+
+/// Runs file, process or keychain work on the blocking pool, so the main
+/// thread keeps drawing the window. A command without `async` runs on the
+/// main thread; see docs/entwicklung.md, "Befehle und Hauptthread". With
+/// `panic = "abort"` the task cannot fail to join.
+async fn blocking<T: Send + 'static>(f: impl FnOnce() -> T + Send + 'static) -> T {
+    tauri::async_runtime::spawn_blocking(f)
+        .await
+        .expect("blocking task ends unless the app aborts")
+}
+
+/// The main window, from the config, with the macOS sidebar material.
+pub(crate) fn create_main_window(app: &AppHandle) -> tauri::Result<tauri::WebviewWindow> {
+    let config = app
+        .config()
+        .app
+        .windows
+        .iter()
+        .find(|w| w.label == "main")
+        .expect("tauri.conf.json declares the main window")
+        .clone();
+    let window = WebviewWindowBuilder::from_config(app, &config)?.build()?;
+    #[cfg(target_os = "macos")]
+    {
+        use window_vibrancy::{NSVisualEffectMaterial, apply_vibrancy};
+        apply_vibrancy(&window, NSVisualEffectMaterial::Sidebar, None, None)
+            .expect("vibrancy is supported on every macOS version Tauri runs on");
+    }
+    Ok(window)
+}
+
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
+    tauri::Builder::default()
+        .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_os::init())
+        .plugin(tauri_plugin_store::Builder::default().build())
+        .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(tauri_plugin_process::init())
+        .setup(|app| {
+            create_main_window(app.handle())?;
+            // The menu, like the UI, follows the system language; the main
+            // window rebuilds it when the user picks another one.
+            let lang = sys_locale_lang();
+            app.set_menu(menu::build(app.handle(), menu::Lang::parse(&lang))?)?;
+            Ok(())
+        })
+        .on_menu_event(|app, event| {
+            use tauri::Emitter;
+            if event.id() == menu::SETTINGS_ID {
+                // The frontend owns the translated window title; ask it to
+                // open the window so the title matches the UI language.
+                if app.emit_to("main", "menu://open-settings", ()).is_err() {
+                    let _ = show_settings(app, None, None);
+                }
+            } else if event.id() == menu::ABOUT_ID {
+                if app.emit_to("main", "menu://open-about", ()).is_err() {
+                    let _ = show_about(app, None);
+                }
+            } else if event.id() == menu::CLOSE_WINDOW_ID {
+                let windows = app.webview_windows();
+                if let Some(window) = windows.values().find(|w| w.is_focused().unwrap_or(false)) {
+                    let _ = window.close();
+                }
+            }
+        })
+        .invoke_handler(tauri::generate_handler![
+            open_settings,
+            open_about,
+            set_menu_language,
+            licence_text,
+            system_locale
+        ])
+        .run(tauri::generate_context!())
+        .expect("error while running tauri application");
+}

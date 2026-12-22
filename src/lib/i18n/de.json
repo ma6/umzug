@@ -1,0 +1,81 @@
+{
+  "app": {
+    "name": "Muster"
+  },
+  "sidebar": {
+    "label": "Seitenleiste"
+  },
+  "home": {
+    "title": "Willkommen",
+    "empty": "Hier entsteht Muster. Farbschema, Sprache und Updates findest du in den Einstellungen.",
+    "openSettings": "Einstellungen …"
+  },
+  "settings": {
+    "title": "Einstellungen",
+    "sections": {
+      "label": "Bereiche der Einstellungen"
+    }
+  },
+  "appearance": {
+    "title": "Darstellung",
+    "intro": "Wie Muster aussieht. Die Einstellungen gelten für alle Fenster.",
+    "colourScheme": {
+      "label": "Farbschema",
+      "system": "System",
+      "light": "Hell",
+      "dark": "Dunkel",
+      "hint": "„System“ folgt der Einstellung deines Betriebssystems."
+    },
+    "language": {
+      "label": "Sprache der Oberfläche",
+      "hint": "Gilt für alle Fenster und das Menü.",
+      "system": "System ({language})",
+      "de": "Deutsch",
+      "en": "English"
+    }
+  },
+  "about": {
+    "title": "Über Muster",
+    "version": "Version {version}",
+    "tagline": "Kurze Beschreibung der App.",
+    "licence": "© 2026 Martin Gude. Veröffentlicht unter der MIT-Lizenz.",
+    "showLicense": "Lizenz anzeigen",
+    "showNotices": "Drittlizenzen anzeigen",
+    "unavailable": "Der Text ließ sich nicht laden. Du findest ihn auch in der App unter Contents/Resources.",
+    "github": "Muster auf GitHub",
+    "website": "martin-gude.com",
+    "opensInBrowser": "Öffnet sich in deinem Browser"
+  },
+  "update": {
+    "title": "Updates",
+    "intro": "Muster kann neue Versionen selbst laden und installieren. Deine Daten und Einstellungen bleiben dabei erhalten.",
+    "auto": {
+      "label": "Beim Start nach Updates suchen",
+      "hint": "Dafür fragt Muster bei GitHub nach der neuesten Version. Dabei wird nichts über dich gesendet."
+    },
+    "current": "Installiert: Version {version}",
+    "checkNow": "Jetzt suchen",
+    "checking": "Suche nach Updates …",
+    "upToDate": "Muster ist aktuell.",
+    "available": "Version {version} ist verfügbar",
+    "install": "Installieren",
+    "notes": "Neuerungen",
+    "downloading": "Version {version} wird geladen … {percent}",
+    "restarting": "Update installiert. Muster startet neu.",
+    "retry": "Erneut versuchen",
+    "busy": {
+      "title": "Muster neu starten?",
+      "running": "Gerade läuft noch etwas. Beim Neustart bricht es ab, und du musst es später noch einmal starten.",
+      "unsaved": "Etwas ist noch nicht gespeichert. Beim Neustart geht es verloren.",
+      "confirm": "Trotzdem neu starten",
+      "cancel": "Später"
+    },
+    "error": {
+      "check": "Muster konnte nicht nach Updates suchen. Prüf deine Internetverbindung und versuch es noch einmal.",
+      "readOnly": "Muster läuft direkt aus der .dmg und lässt sich dort nicht ersetzen. Zieh Muster in den Ordner Programme und starte die App von dort.",
+      "permission": "Muster darf sich nicht selbst ersetzen. Lade die neue Version als .dmg von GitHub und installiere sie von Hand.",
+      "signature": "Das Update ist nicht richtig signiert und wurde nicht installiert. Lade die neue Version als .dmg von GitHub.",
+      "other": "Das Update hat nicht geklappt. Versuch es später noch einmal oder lade die neue Version als .dmg von GitHub."
+    }
+  }
+}

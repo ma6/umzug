@@ -1,0 +1,195 @@
+# Entwicklung
+
+## Voraussetzungen (macOS, Apple Silicon)
+
+- Xcode Command Line Tools: `xcode-select --install`
+- Rust (stable): `brew install rust` oder über rustup
+- Node.js 22 oder neuer
+- Für die Lizenzen: `cargo install cargo-deny --locked` und
+  `cargo install cargo-about --locked --features cli`
+
+## Starten
+
+```sh
+npm install
+scripts/dev.sh
+```
+
+`scripts/dev.sh` startet `npm run tauri dev` mit einem Konfig-Overlay, damit
+Fenster, Dock und ⌘-Tab „Muster (dev)“ zeigen. So lässt sich der Dev-Build
+nie mit der installierten App verwechseln, die daneben laufen darf. Das
+Overlay ersetzt das `windows`-Array als Ganzes; das Skript übernimmt deshalb
+das Hauptfenster aus `tauri.conf.json` bzw. `tauri.macos.conf.json` und
+ändert nur den Titel. Menüpunkte („Über Muster“, „Muster beenden“) zeigen
+weiter den echten Namen (`APP_NAME` in `menu.rs`).
+
+**Dev-Build beenden:** über den Pfad, nicht über den Namen.
+`pgrep -x muster` findet auch `/Applications/Muster.app`:
+
+```sh
+pgrep -f target/debug/muster   # nur der Dev-Build
+ps -o lstart,comm -p <pid>     # vor dem kill prüfen
+```
+
+Hot Reload gilt für die Oberfläche; Änderungen am Rust-Code starten die App
+neu.
+
+## Prüfen
+
+```sh
+npm test                    # Unit-Tests der Oberfläche (vitest)
+npm run check               # Svelte- und TypeScript-Prüfung
+cd src-tauri && cargo test  # Rust-Tests
+cargo clippy --all-targets  # Rust-Lints (in src-tauri)
+scripts/check-licenses.sh   # alle Abhängigkeiten MIT-kompatibel?
+```
+
+Tests prüfen auch die Texte: gleiche Schlüssel in `de.json` und `en.json`,
+keine Ausrufezeichen, keine Großbuchstaben als Gestaltung, Auslassungspunkte
+nach [sprache.md](sprache.md).
+
+Von Hand prüfen, was Tests nicht sehen: hell und dunkel, Deutsch und
+Englisch, Tastatur (Tab, Fokusring), VoiceOver für neue Statusmeldungen.
+
+## Build
+
+`.dmg`, Signatur, Lizenzhinweise, Updates und Release: siehe
+[build.md](build.md).
+
+## Aufbau
+
+```text
+src/                     Oberfläche (SvelteKit, nur Client, kein SSR)
+  app.html               lädt theme-init.js vor dem ersten Zeichnen
+  routes/+layout.svelte  lädt Styles, Einstellungen, Theme, Sprache, Menüsprache
+  routes/+page.svelte    Hauptfenster: Seitenleiste (Vibrancy) und Inhalt
+  routes/settings/       Einstellungsfenster (eigenes natives Fenster)
+  routes/about/          „Über Muster“: Icon, Version, Links, Lizenz, Drittlizenzen
+  lib/links.ts           Adressen außerhalb der App (GitHub, Website, Releases)
+  lib/update/            Updates: suchen, laden, neu starten
+  lib/i18n/              Texte de/en, t()
+  lib/format.ts          Zahlen, Prozente, Größen je Sprache
+  lib/announcer.svelte.ts Ansagen für Screenreader (Live-Region im Layout)
+  lib/settings.svelte.ts Einstellungen (tauri-plugin-store, fensterübergreifend)
+  lib/theme.ts           hell/dunkel nach dem System oder nach Wahl
+  lib/platform.ts        Plattform-Erkennung und Verhaltensunterschiede
+  lib/styles/            tokens.css, base.css, settings.css, platform/<os>.css
+  lib/components/        Svelte-Komponenten
+static/theme-init.js     setzt Theme, Plattform und Sprache vor dem ersten Zeichnen
+src-tauri/               Rust-Kern
+  src/lib.rs             Fenster, Plugins, Befehle
+  src/menu.rs            natives Menü, übersetzt
+  tauri.conf.json        gemeinsame Konfiguration
+  tauri.macos.conf.json  macOS: Overlay-Titelleiste, Transparenz für Vibrancy
+  Entitlements.plist     Hardened Runtime, Ausnahmen
+  capabilities/          Rechte der Fenster
+  deny.toml, about.toml  Lizenz-Allowlist (cargo-deny, cargo-about)
+scripts/                 dev.sh, release.sh, Lizenzen, Icons, Cask
+packaging/homebrew/      Vorlage des Homebrew-Casks
+```
+
+**Fenster:** Das Hauptfenster steht in `tauri.conf.json` mit `"create":
+false` und wird in `setup` über `create_main_window` gebaut, damit Rust die
+Vibrancy (`NSVisualEffectMaterial::Sidebar`) anlegen kann. Einstellungen und
+„Über“ öffnet Rust (`open_settings`, `open_about`); den übersetzten Titel
+gibt die Oberfläche mit. Kommt der Befehl aus dem nativen Menü, schickt Rust
+`menu://open-settings` bzw. `menu://open-about` ans Hauptfenster, das dann
+mit Titel öffnet. Neue Fenster brauchen ihr Label in
+`capabilities/default.json`.
+
+**Befehle und Hauptthread:**
+- Ein `#[tauri::command]` ohne `async` läuft auf dem Hauptthread, und solange
+  er läuft, zeichnet das Fenster nicht.
+- Befehle mit Platten-, Netz-, Prozess- oder Schlüsselbundzugriff sind
+  deshalb `async`.
+- Was länger dauern kann, läuft zusätzlich über `blocking(…)` in `lib.rs`,
+  also auf dem Blocking-Pool.
+- Synchron bleiben nur Fenster- und Menübefehle, reine Berechnungen und
+  `cancel_*`.
+- Weil Befehle so gleichzeitig laufen können: Dateien atomar schreiben
+  (Temp-Datei mit eindeutigem Namen, dann umbenennen).
+
+**Beenden:** Native Bibliotheken mit statischen Aufräumroutinen (Metal,
+ONNX …) können beim Beenden abstürzen, wenn noch ein Thread in ihnen
+arbeitet. Dann bei `RunEvent::Exit` erst freigeben bzw. kurz warten. Beim
+Neustart nach einem Update (`ExitRequested` mit `RESTART_EXIT_CODE`) startet
+Tauri erst nach dem `Exit`-Ereignis neu.
+
+## Gestaltung
+
+- Komponenten verwenden nur die semantischen Variablen aus
+  `src/lib/styles/tokens.css` (`--surface`, `--text`, `--accent`,
+  `--space-*` …), nie feste Werte.
+- Akzentfarbe: `--accent` nur für Flächen mit `--accent-text` darauf
+  (abgedunkelt für weiße Schrift), `--accent-ink` für Text, Links und Linien
+  auf Fenster und Flächen (im Dunkelmodus aufgehellt). Auf macOS folgt sie
+  der Systemakzentfarbe (`AccentColor`).
+- Kontrast: Text mindestens 4,5:1, Rahmen und Fokus mindestens 3:1. Auch
+  `prefers-contrast: more` und `prefers-reduced-motion` sind abgedeckt.
+- Jede Plattform hat eine eigene Theme-Datei mit hell und dunkel:
+  `platform/macos.css` jetzt, `windows.css` und `linux.css` später.
+  `data-platform` und `data-theme` am `<html>` wählen die Werte aus.
+- Das Hauptfenster ist auf macOS transparent; die Seitenleiste malt nichts
+  (`--sidebar: transparent`), der Inhalt eine deckende `--surface`. Oben
+  hält `.titlebar` mit `data-tauri-drag-region` Platz für die Ampel frei
+  (`--titlebar-height`).
+- Verhalten, das sich je Plattform unterscheidet (⌘ vs. Strg, Reihenfolge
+  der Dialog-Buttons), steht in `src/lib/platform.ts`.
+- Keine Mac-exklusiven APIs ohne Ersatz. Mac-Spezifisches in Rust steht
+  hinter `#[cfg(target_os = "macos")]`.
+- Button-Beschriftungen brechen nie um; wird es eng, bricht die Reihe.
+- Jeder Status hat ein Wort und eine Ansage (`announce()`), nie nur Farbe
+  oder Spinner.
+- Texte: siehe [sprache.md](sprache.md).
+
+## Einstellungen
+
+Gespeichert in `settings.json` im App-Datenordner über `tauri-plugin-store`,
+für alle Fenster gemeinsam: Ändert ein Fenster einen Wert, bekommen die
+anderen ihn über `onKeyChange`. Jeder gelesene Wert wird geprüft
+(`validators`); ein ungültiger behält den Standard. Veraltete Schlüssel
+kommen nach `REMOVED` und werden beim Start gelöscht.
+
+Das Fenster (`routes/settings/+page.svelte`) hat links die Bereiche (ARIA-
+Tabs, ↑/↓, Pos1, Ende), rechts nur den gewählten. `open_settings` nimmt
+optional `section`: Ein neues Fenster öffnet `settings?section=…`, ein
+offenes bekommt das Event `settings://section`. Neue Bereiche in
+`SECTIONS` (Svelte) und `SETTINGS_SECTIONS` (`lib.rs`) eintragen.
+
+**Ein Muster für alle Bereiche:** Jeder Bereich ist aufgebaut wie die
+macOS-Systemeinstellungen: Titel, Einleitung, dann Gruppen aus Zeilen. Die
+Klassen stehen in `src/lib/styles/settings.css` (nur unter `.settings`):
+`.pane`, `.rows-group` mit `.rows__title` und `.rows__note`, `.rows` als
+Kasten, `.row` als Zeile (Beschriftung links, Bedienelement rechts),
+`.row__text` mit `.row__label` und `.row__hint`, `.row__actions` für
+Buttons. Gibt es zu einem Eintrag Details, wird die Zeile ein `.row--link`
+mit `.chevron` und öffnet eine Unterseite. Keine eigenen Kästen und
+Innenränder in den Bereichen.
+
+**Farbschema und Sprache:** `colourScheme` (`system`/`light`/`dark`) und
+`uiLanguage` (`system`/`de`/`en`), Standard jeweils „System“. `theme.ts`
+setzt `data-theme` und das native Fenster-Theme (`setTheme`, `null` =
+System) und folgt bei „System“ `prefers-color-scheme` live. Während des
+Wechsels sind Übergänge abgeschaltet (`data-theme-switching`), sonst
+bleiben Buttons in Fenstern im Hintergrund sekundenlang in der alten Farbe.
+Die Systemsprache meldet Rust (`system_locale`), weil `navigator.language`
+im Webview der Sprache des App-Bundles folgt. Das Menü baut Rust beim Start
+in der Systemsprache; weicht die gewählte Sprache ab, baut das Hauptfenster
+es über `set_menu_language` neu. Für das erste Zeichnen spiegelt
+`settings.svelte.ts` `colourScheme` und `uiLanguage`, das Layout die
+Systemsprache in `localStorage`, weil `theme-init.js` synchron laufen muss.
+
+**Updates:** `checkForUpdates` (Standard an). `lib/update/updater.svelte.ts`
+hält den Zustand (`idle`, `checking`, `current`, `available`, `downloading`,
+`ready`, `failed`). Das Hauptfenster sucht einmal nach dem Laden der
+Einstellungen, still und nicht im Dev-Modus; ein Fehler (offline) zeigt
+nichts. Der Hinweis steht unten in der Seitenleiste (`UpdateNotice`). Vor
+dem Neustart fragt `install()` nach, wenn `updater.busy()` `running` oder
+`unsaved` meldet, und ruft `updater.beforeRestart()`: beides setzt das
+Hauptfenster, sobald die App etwas zu verlieren hat. Fehler werden nach
+Ursache erklärt (aus der `.dmg` gestartet, fehlende Rechte, Signatur). „Jetzt
+suchen“ in den Einstellungen schickt bei einem Fund `update://found`,
+„Installieren“ schickt `update://install` ans Hauptfenster (es kommt nach
+vorn und installiert mit derselben Nachfrage) und schließt die
+Einstellungen. Schlüssel, `latest.json` und Release: siehe
+[build.md](build.md#updates).

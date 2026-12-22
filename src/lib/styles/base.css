@@ -1,0 +1,233 @@
+/*
+ * Base styles and shared components. Uses only the semantic tokens from
+ * tokens.css; platform themes change the look without touching this file.
+ */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+}
+
+html {
+  font-size: var(--root-font-size);
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  font-family: var(--font-ui);
+  font-size: var(--font-size-md);
+  line-height: var(--line-height);
+  color: var(--text);
+  background: var(--window);
+  -webkit-font-smoothing: antialiased;
+  /* Desktop apps do not select UI chrome on click; text content opts back in. */
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: default;
+}
+
+::selection {
+  background: var(--selection);
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--font-display, var(--font-ui));
+  line-height: var(--line-height-tight);
+  font-weight: var(--font-weight-semibold);
+}
+
+h1 {
+  font-size: var(--font-size-xl);
+}
+h2 {
+  font-size: var(--font-size-lg);
+}
+h3 {
+  font-size: var(--font-size-md);
+}
+
+p {
+  max-width: var(--measure);
+}
+
+.text-secondary {
+  color: var(--text-secondary);
+}
+
+.selectable {
+  user-select: text;
+  -webkit-user-select: text;
+  cursor: auto;
+}
+
+.mono {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Focus: always visible for keyboard users. */
+:focus-visible {
+  outline: var(--focus-width) solid var(--focus-ring);
+  outline-offset: 1px;
+  border-radius: var(--radius-sm);
+}
+
+/* No colour transitions while light/dark switches (see theme.ts). */
+[data-theme-switching] *,
+[data-theme-switching] *::before,
+[data-theme-switching] *::after {
+  transition: none !important;
+}
+
+/* Buttons */
+/* Labels stay on one line; a row of buttons may wrap as a whole. */
+button,
+.button {
+  white-space: nowrap;
+}
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: var(--control-height);
+  padding: 0 var(--control-padding-x);
+  font: inherit;
+  font-weight: var(--font-weight-medium);
+  color: var(--text);
+  background: var(--surface-raised);
+  border: var(--border-width) solid var(--border-control);
+  border-radius: var(--radius);
+  transition: background var(--duration-fast) var(--easing);
+}
+
+.button:hover {
+  background: var(--surface-sunken);
+}
+
+.button--primary {
+  color: var(--accent-text);
+  background: var(--accent);
+  border-color: transparent;
+}
+
+.button--primary:hover {
+  background: color-mix(in srgb, var(--accent) 90%, var(--text));
+}
+
+fieldset {
+  border: 0;
+  padding: 0;
+  min-width: 0;
+}
+
+legend {
+  padding: 0;
+  margin-bottom: var(--space-2);
+}
+
+/* Form rows (settings) */
+.field {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.field__label {
+  font-weight: var(--font-weight-semibold);
+}
+
+.field__hint {
+  font-size: var(--font-size-sm);
+  color: var(--text-secondary);
+}
+
+select {
+  min-height: var(--control-height);
+  padding: 0 var(--space-6) 0 var(--space-3);
+  font: inherit;
+  color: var(--text);
+  background: var(--surface-raised);
+  border: var(--border-width) solid var(--border-control);
+  border-radius: var(--radius);
+}
+
+/* Segmented control: a radio group that looks like the native one. */
+.segmented {
+  display: inline-flex;
+  justify-self: start;
+  padding: 2px;
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--surface-sunken);
+  box-shadow: inset 0 0 0 var(--border-width) var(--separator);
+}
+
+.segmented label {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-height: calc(var(--control-height) - 4px);
+  padding: 0 var(--control-padding-x);
+  border-radius: calc(var(--radius) - 2px);
+}
+
+.segmented input {
+  position: absolute;
+  opacity: 0;
+  inset: 0;
+  margin: 0;
+}
+
+.segmented label:has(input:checked) {
+  background: var(--surface-raised);
+  box-shadow: 0 0 0 var(--border-width) var(--border-control);
+  font-weight: var(--font-weight-medium);
+}
+
+.segmented label:has(input:focus-visible) {
+  outline: var(--focus-width) solid var(--focus-ring);
+  outline-offset: 1px;
+}
+
+/* Determinate progress bars in the accent colour; indeterminate ones keep the
+   native animation. */
+progress[value] {
+  appearance: none;
+  height: 6px;
+  border: 0;
+  border-radius: 3px;
+  background: var(--separator);
+  overflow: hidden;
+}
+
+progress[value]::-webkit-progress-bar {
+  background: var(--separator);
+  border-radius: 3px;
+}
+
+progress[value]::-webkit-progress-value {
+  background: var(--accent);
+  border-radius: 3px;
+  transition: width var(--duration-base) var(--easing);
+}
+
+progress[value]::-moz-progress-bar {
+  background: var(--accent);
+  border-radius: 3px;
+}
