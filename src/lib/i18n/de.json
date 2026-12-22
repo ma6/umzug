@@ -8,7 +8,7 @@
   "places": {
     "title": "Deine Speicherorte",
     "intro": "Speicherorte sind die Konten und Ordner, zwischen denen Umzug kopiert. Mit einem Ordner auf deinem Mac kannst du Umzug gefahrlos ausprobieren.",
-    "empty": "Noch keine Speicherorte. Füge einen Ordner auf deinem Mac hinzu. Konten bei OneDrive und Nextcloud kommen bald dazu.",
+    "empty": "Noch keine Speicherorte. Verbinde deine Nextcloud oder füge einen Ordner auf deinem Mac hinzu. OneDrive kommt bald dazu.",
     "addFolder": "Ordner auf deinem Mac hinzufügen …",
     "chooseFolder": "Ordner für Umzug wählen",
     "kind": {
@@ -33,6 +33,44 @@
       "notAFolder": "Das ist kein Ordner. Wähle einen Ordner.",
       "notAllowed": "Diesen Ordner kann Umzug nicht verwenden. Wähle einen Ordner mit deinen Dateien, z. B. in deinem Benutzerordner.",
       "unavailable": "Umzug konnte die Liste deiner Speicherorte nicht laden. Beende Umzug und öffne es erneut.",
+      "failed": "Das hat nicht geklappt. Versuche es noch einmal."
+    },
+    "connectNextcloud": "Nextcloud verbinden …",
+    "provider": {
+      "hetzner": "Hetzner Storage Share: Grenzen für große Dateien und lange Uploads legt Hetzner fest, du kannst sie nicht ändern. Umzug prüft vor dem Kopieren, ob alles durchgeht.",
+      "magenta": "MagentaCLOUD: Grenzen für große Dateien und lange Uploads legt die Telekom fest, du kannst sie nicht ändern. Umzug prüft vor dem Kopieren, ob alles durchgeht."
+    }
+  },
+  "nextcloud": {
+    "title": "Nextcloud verbinden",
+    "intro": "Du brauchst nur die Adresse deiner Nextcloud. Angemeldet wirst du im Browser, dein Passwort gibst du Umzug nicht.",
+    "addressLabel": "Adresse deiner Nextcloud",
+    "addressHint": "So, wie du sie im Browser aufrufst, z. B. cloud.example.org",
+    "next": "Weiter",
+    "cancel": "Abbrechen",
+    "checking": "Umzug sucht deine Nextcloud …",
+    "insecure": {
+      "title": "Die Verbindung ist nicht verschlüsselt",
+      "message": "Die Verbindung zu dieser Nextcloud ist nicht verschlüsselt. Das ist nur in Ordnung, wenn sie bei dir zu Hause in deinem eigenen Netz steht.",
+      "ok": "Trotzdem verbinden"
+    },
+    "browser": {
+      "title": "Im Browser anmelden",
+      "message": "Melde dich im Browser bei deiner Nextcloud an und erlaube den Zugriff für Umzug. Danach geht es hier von selbst weiter.",
+      "reopen": "Browser noch einmal öffnen",
+      "waiting": "Umzug wartet auf deine Anmeldung …"
+    },
+    "done": "„{label}“ ist verbunden.",
+    "error": {
+      "invalid": "Das ist keine Adresse. Gib sie so ein, wie du sie im Browser aufrufst, z. B. cloud.example.org.",
+      "insecure": "Diese Adresse beginnt mit http:// und liegt nicht in deinem Netz zu Hause. Ohne Verschlüsselung verbindet Umzug nur dort. Versuche es mit https://.",
+      "notFound": "Diese Adresse gibt es nicht. Prüfe die Schreibweise.",
+      "unreachable": "Unter dieser Adresse antwortet niemand. Prüfe deine Internetverbindung und die Adresse und versuche es noch einmal.",
+      "certificate": "Das Zertifikat dieser Nextcloud ist ungültig, die Verbindung wäre nicht sicher. Frag deinen Anbieter. Bei einem eigenen Server richte ein gültiges Zertifikat ein, z. B. mit Let’s Encrypt.",
+      "notNextcloud": "Unter dieser Adresse ist keine Nextcloud. Prüfe die Adresse, z. B. in den Einstellungen der Nextcloud-App auf deinem Handy.",
+      "maintenance": "Deine Nextcloud wird gerade gewartet. Versuche es später noch einmal.",
+      "expired": "Die Anmeldung hat zu lange gedauert. Starte sie noch einmal.",
+      "denied": "Deine Nextcloud hat die Anmeldung abgelehnt. Starte sie noch einmal und erlaube den Zugriff.",
       "failed": "Das hat nicht geklappt. Versuche es noch einmal."
     }
   },

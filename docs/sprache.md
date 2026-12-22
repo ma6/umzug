@@ -107,6 +107,9 @@ auftauchen.
 | Quelle | source | Konto und Ordner, aus dem kopiert wird; wird nur gelesen |
 | Ziel | destination | Konto und Ordner, in den kopiert wird |
 | Ordner auf deinem Mac | folder on your Mac | lokaler Ordner als Quelle oder Ziel |
+| Adresse (Nextcloud) | address | so, wie man die Nextcloud im Browser aufruft; nie „URL“ oder „Server“ |
+| Verbinden | connect | ein Konto zu Umzug hinzufügen; bei Nextcloud über die Anmeldung im Browser |
+| Im Browser anmelden | sign in in your browser | Anmeldung bei der Nextcloud selbst; Umzug sieht das Passwort nie |
 | Speicherort | location | ein Konto oder ein Ordner auf deinem Mac, zwischen denen Umzug kopiert; Liste „Deine Speicherorte“ |
 | Entfernen (Speicherort) | remove | nimmt den Eintrag aus Umzug; der Ordner, das Konto und alle Dateien bleiben |
 | Vorschau | preview | Übersicht vor dem Kopieren: Anzahl, Größe, Platz im Ziel, Probleme |

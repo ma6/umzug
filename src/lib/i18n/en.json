@@ -8,7 +8,7 @@
   "places": {
     "title": "Your locations",
     "intro": "Locations are the accounts and folders Umzug copies between. A folder on your Mac is a safe way to try Umzug.",
-    "empty": "No locations yet. Add a folder on your Mac. Accounts at OneDrive and Nextcloud are coming soon.",
+    "empty": "No locations yet. Connect your Nextcloud or add a folder on your Mac. OneDrive is coming soon.",
     "addFolder": "Add a folder on your Mac…",
     "chooseFolder": "Choose a folder for Umzug",
     "kind": {
@@ -33,6 +33,44 @@
       "notAFolder": "This is not a folder. Choose a folder.",
       "notAllowed": "Umzug cannot use this folder. Choose a folder with your files, for example in your home folder.",
       "unavailable": "Umzug could not load your locations. Quit Umzug and open it again.",
+      "failed": "That did not work. Try again."
+    },
+    "connectNextcloud": "Connect a Nextcloud…",
+    "provider": {
+      "hetzner": "Hetzner Storage Share: Hetzner sets the limits for large files and long uploads, you cannot change them. Umzug checks before copying whether everything fits.",
+      "magenta": "MagentaCLOUD: Telekom sets the limits for large files and long uploads, you cannot change them. Umzug checks before copying whether everything fits."
+    }
+  },
+  "nextcloud": {
+    "title": "Connect a Nextcloud",
+    "intro": "All you need is the address of your Nextcloud. You sign in in your browser; you never give Umzug your password.",
+    "addressLabel": "Address of your Nextcloud",
+    "addressHint": "As you open it in your browser, for example cloud.example.org",
+    "next": "Continue",
+    "cancel": "Cancel",
+    "checking": "Umzug is looking for your Nextcloud…",
+    "insecure": {
+      "title": "The connection is not encrypted",
+      "message": "The connection to this Nextcloud is not encrypted. That is only fine if it stands in your own network at home.",
+      "ok": "Connect anyway"
+    },
+    "browser": {
+      "title": "Sign in in your browser",
+      "message": "Sign in to your Nextcloud in your browser and allow access for Umzug. Then it continues here by itself.",
+      "reopen": "Open the browser again",
+      "waiting": "Umzug is waiting for you to sign in…"
+    },
+    "done": "“{label}” is connected.",
+    "error": {
+      "invalid": "This is not an address. Type it as you open it in your browser, for example cloud.example.org.",
+      "insecure": "This address starts with http:// and is not in your network at home. Umzug only connects without encryption there. Try https://.",
+      "notFound": "This address does not exist. Check the spelling.",
+      "unreachable": "Nothing answers at this address. Check your internet connection and the address, and try again.",
+      "certificate": "The certificate of this Nextcloud is not valid, so the connection would not be safe. Ask your provider. On your own server, set up a valid certificate, for example with Let’s Encrypt.",
+      "notNextcloud": "There is no Nextcloud at this address. Check the address, for example in the settings of the Nextcloud app on your phone.",
+      "maintenance": "Your Nextcloud is under maintenance. Try again later.",
+      "expired": "Signing in took too long. Start again.",
+      "denied": "Your Nextcloud refused the sign-in. Start again and allow access.",
       "failed": "That did not work. Try again."
     }
   },

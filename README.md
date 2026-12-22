@@ -50,7 +50,7 @@ Windows, Linux and Intel Macs are planned.
 | Provider | As source | As destination |
 |---|---|---|
 | OneDrive (personal Microsoft account) | planned first | planned next |
-| Nextcloud (your own server or a provider) | planned next | planned first |
+| Nextcloud (your own server or a provider) | planned next | available |
 | A folder on your Mac | available | available |
 
 OneDrive for work or school (Business, SharePoint) is not supported. Other
@@ -107,6 +107,27 @@ runs straight from the `.dmg`, drag it to Applications first.
 <!-- How to use the app, one section per task. Use the English terms from
      docs/sprache.md and en.json exactly as they appear in the app. -->
 
+### Connect a Nextcloud
+
+1. In the main window, click **Connect a Nextcloud…**.
+2. Type the address of your Nextcloud as you open it in your browser, for
+   example `cloud.example.org`, and click **Continue**.
+3. Your browser opens your Nextcloud. Sign in there and allow access for
+   Umzug. Umzug continues by itself and lists the account.
+
+You never type your password into Umzug. Nextcloud gives Umzug its own app
+password, which goes straight into your macOS keychain. You can see and
+revoke it in your Nextcloud under **Settings → Security → Devices &
+sessions**. To sign in again, connect the same account once more; Umzug
+replaces the old app password.
+
+- The address must start with `https://` and have a valid certificate. A
+  Nextcloud in your own network at home (for example `http://192.168.1.20`
+  or `http://nas.local`) also works without encryption, after a warning.
+- At some providers (Hetzner Storage Share, MagentaCLOUD) you cannot change
+  the limits for large files and long uploads. Umzug says so under the
+  account and checks before copying whether everything fits.
+
 ### Add a folder on your Mac
 
 A folder on your Mac can be the source or the destination of a move. It is
@@ -138,7 +159,8 @@ has to be downloaded during the move, which is slow and may fail.
   your accounts in memory only. When a provider renews your sign-in, the
   new token goes back to the keychain.
 - Umzug talks only to the providers you connect and, for updates, to
-  GitHub.
+  GitHub. To connect a Nextcloud, it asks your Nextcloud who you are, how
+  much space you have and which file names it allows.
 - At launch, it asks GitHub whether there is a new version
   (`latest.json` of the newest release). Nothing about you is sent. Turn it
   off under **Settings → Updates**. Updates are signed; Umzug installs only

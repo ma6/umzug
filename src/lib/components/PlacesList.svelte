@@ -7,15 +7,21 @@
   import { getCurrentWindow } from "@tauri-apps/api/window";
   import { t } from "$lib/i18n/index.svelte";
   import { displayPath, places } from "$lib/accounts.svelte";
+  import { connect } from "$lib/nextcloud.svelte";
+  import NextcloudConnect from "./NextcloudConnect.svelte";
 
   onMount(() => {
     void places.load();
-    if (!isTauri()) return;
+    const stopLogins = connect.listen();
+    if (!isTauri()) return stopLogins;
     // A folder may have been moved in the Finder meanwhile.
     const stop = getCurrentWindow().onFocusChanged(({ payload: focused }) => {
       if (focused) void places.load();
     });
-    return () => void stop.then((f) => f());
+    return () => {
+      stopLogins();
+      void stop.then((f) => f());
+    };
   });
 </script>
 
@@ -32,13 +38,20 @@
       {#each places.list as place (place.id)}
         <li class={["place", !place.available && "place--missing"]}>
           <svg class="place__icon" viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M3 6.5A1.5 1.5 0 0 1 4.5 5h4.6l2 2h8.4A1.5 1.5 0 0 1 21 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z" />
+            {#if place.kind === "local"}
+              <path d="M3 6.5A1.5 1.5 0 0 1 4.5 5h4.6l2 2h8.4A1.5 1.5 0 0 1 21 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z" />
+            {:else}
+              <path d="M7 19a5 5 0 0 1-.6-9.96A6 6 0 0 1 18 9a4.5 4.5 0 0 1-.5 10z" />
+            {/if}
           </svg>
           <div class="place__text">
             <span class="place__label">{place.label}</span>
             <span class="place__detail text-secondary selectable">
-              {place.path ? displayPath(place.path, places.home) : t(`places.kind.${place.kind}`)}
+              {place.path ? displayPath(place.path, places.home) : (place.host ?? t(`places.kind.${place.kind}`))}
             </span>
+            {#if place.provider}
+              <span class="place__note text-secondary">{t(`places.provider.${place.provider}`)}</span>
+            {/if}
             {#if !place.available}
               <span class="place__problem">{t("places.missing")}</span>
             {/if}
@@ -60,11 +73,18 @@
     <p class="places__error" role="alert">{places.error}</p>
   {/if}
 
-  <div>
-    <button class="button button--primary" type="button" onclick={() => void places.addFolder()}>
-      {t("places.addFolder")}
-    </button>
-  </div>
+  <NextcloudConnect />
+
+  {#if connect.phase.name === "idle"}
+    <div class="places__actions">
+      <button class="button button--primary" type="button" onclick={() => connect.open()}>
+        {t("places.connectNextcloud")}
+      </button>
+      <button class="button" type="button" onclick={() => void places.addFolder()}>
+        {t("places.addFolder")}
+      </button>
+    </div>
+  {/if}
 </section>
 
 <style>
@@ -125,6 +145,16 @@
   .place__problem {
     font-size: var(--font-size-sm);
     color: var(--status-warning);
+  }
+
+  .places__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+  }
+
+  .place__note {
+    font-size: var(--font-size-sm);
   }
 
   .places__error {

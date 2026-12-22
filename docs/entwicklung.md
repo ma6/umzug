@@ -87,6 +87,7 @@ src/                     Oberfläche (SvelteKit, nur Client, kein SSR)
   lib/format.ts          Zahlen, Prozente, Größen je Sprache
   lib/announcer.svelte.ts Ansagen für Screenreader (Live-Region im Layout)
   lib/accounts.svelte.ts Speicherorte: Liste, Ordner hinzufügen, entfernen
+  lib/nextcloud.svelte.ts Nextcloud verbinden: Adresse, Warnung, Anmeldung im Browser
   lib/settings.svelte.ts Einstellungen (tauri-plugin-store, fensterübergreifend)
   lib/theme.ts           hell/dunkel nach dem System oder nach Wahl
   lib/platform.ts        Plattform-Erkennung und Verhaltensunterschiede
@@ -96,6 +97,7 @@ static/theme-init.js     setzt Theme, Plattform und Sprache vor dem ersten Zeich
 src-tauri/               Rust-Kern
   src/lib.rs             Fenster, Plugins, Befehle
   src/menu.rs            natives Menü, übersetzt
+  src/nextcloud.rs       Nextcloud finden, Login Flow v2, Konto und Regeln abfragen
   src/rclone/            rclone-Sidecar: Start, rc-Aufrufe, Allowlist (siehe unten)
   tests/rclone_daemon.rs echtes rclone gegen Temp-Ordner: kopieren, prüfen, ablehnen
   tests/e2e_local.rs     Ende-zu-Ende Ordner → Ordner mit den Testdateien
@@ -248,6 +250,33 @@ Einstellungen. Schlüssel, `latest.json` und Release: siehe
   stören sich nicht, weil alle Dateien die PID der App im Namen tragen.
 - **Ausgaben:** rclones stderr liegt nur im Speicher (letzte 200 Zeilen,
   `log_tail`), für Fehlermeldungen. Keine Logdatei.
+
+## Nextcloud verbinden
+
+`src-tauri/src/nextcloud.rs` spricht direkt mit der Nextcloud. Das geht
+nicht über rclone: `reqwest` blocking mit rustls (ring), Zertifikate prüft
+macOS (`rustls-platform-verifier`).
+
+1. `nextcloud_check(address)`: `normalize` (https ergänzen, Pfade in die
+   Oberfläche abschneiden, http nur im Heimnetz), dann `probe`
+   (`status.php`). Das Ergebnis `Address { base, host, encrypted }`. Ist
+   `encrypted` falsch, warnt die Oberfläche vorher.
+2. `nextcloud_login_start(address)`: `POST /index.php/login/v2`, die Login-Seite
+   öffnet sich im Browser (Opener). Ein Thread fragt alle 2 s den
+   Poll-Endpunkt, höchstens 20 min. Das Poll-Token kommt in den Redactor.
+   `nextcloud_login_reopen` öffnet die Seite noch einmal,
+   `nextcloud_login_cancel` bricht ab.
+3. Fertig: `describe` liest `ocs/v1.php/cloud/user` (Benutzer-ID für die
+   WebDAV-Adresse, Kontingent) und `ocs/v2.php/cloud/capabilities`
+   (Version, verbotene Namen). `Accounts::add_nextcloud` legt das Konto an
+   oder ersetzt bei derselben WebDAV-Adresse nur das App-Passwort. Danach
+   kommt das Event `nextcloud://login` mit `{ state: "done", place }` oder
+   `{ state: "failed", error }`.
+
+Fehler sind Schlüssel (`NcError`, in der Oberfläche `nextcloud.error.*`),
+nie Server-Antworten. Oberfläche: `src/lib/nextcloud.svelte.ts` und
+`NextcloudConnect.svelte`. Bekannte Anbieter (`nextcloud::provider`) mit
+Hinweistext `places.provider.*`.
 
 ## Zugangsdaten
 

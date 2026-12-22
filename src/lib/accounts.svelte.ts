@@ -19,6 +19,10 @@ export type Place = {
   path: string | null;
   /** False if the folder is gone (moved, renamed, drive not attached). */
   available: boolean;
+  /** The server, for a cloud account. */
+  host: string | null;
+  /** A known provider whose limits cannot be changed. */
+  provider: "hetzner" | "magenta" | null;
 };
 
 /** Error keys Rust sends; anything else counts as "failed". */
