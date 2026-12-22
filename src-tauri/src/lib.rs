@@ -1,3 +1,4 @@
+pub mod accounts;
 mod menu;
 pub mod rclone;
 pub mod secrets;
@@ -116,6 +117,13 @@ enum RcloneStatus {
 
 struct RcloneState(Mutex<RcloneStatus>);
 
+/// Connected accounts; `None` if `accounts.json` could not be read.
+struct AccountsState(Option<Arc<accounts::Accounts>>);
+
+/// How often renewed OAuth tokens are written back while rclone runs
+/// (also after each job and when quitting).
+const TOKEN_SYNC_INTERVAL: std::time::Duration = std::time::Duration::from_secs(10 * 60);
+
 impl RcloneState {
     fn get(&self) -> Result<Arc<rclone::Rclone>, String> {
         match &*self.0.lock().expect("rclone state lock") {
@@ -146,6 +154,41 @@ fn start_rclone(app: &AppHandle) {
         };
         *app.state::<RcloneState>().0.lock().expect("rclone state lock") = status;
     });
+}
+
+/// Loads the account list; secrets stay in the keychain until an account
+/// is handed to rclone.
+fn load_accounts(app: &AppHandle) -> AccountsState {
+    let loaded = app.path().app_data_dir().map_err(|e| e.to_string()).and_then(|dir| {
+        let store = Arc::new(secrets::Keychain::new(secrets::SERVICE));
+        accounts::Accounts::load(dir.join("accounts.json"), store).map_err(|e| e.to_string())
+    });
+    match loaded {
+        Ok(accounts) => AccountsState(Some(Arc::new(accounts))),
+        Err(error) => {
+            eprintln!("{error}");
+            AccountsState(None)
+        }
+    }
+}
+
+/// Writes renewed tokens back every [`TOKEN_SYNC_INTERVAL`].
+fn start_token_sync(app: &AppHandle) {
+    let app = app.clone();
+    std::thread::spawn(move || {
+        loop {
+            std::thread::sleep(TOKEN_SYNC_INTERVAL);
+            sync_tokens(&app);
+        }
+    });
+}
+
+fn sync_tokens(app: &AppHandle) {
+    let Some(accounts) = app.state::<AccountsState>().0.clone() else { return };
+    let Ok(rclone) = app.state::<RcloneState>().get() else { return };
+    if let Err(error) = accounts.sync_tokens(&rclone) {
+        eprintln!("{error}");
+    }
 }
 
 /// The version of the bundled rclone, e.g. "v1.76.1-umzug".
@@ -200,7 +243,9 @@ pub fn run() {
         .plugin(tauri_plugin_process::init())
         .manage(RcloneState(Mutex::new(RcloneStatus::Starting)))
         .setup(|app| {
+            app.manage(load_accounts(app.handle()));
             start_rclone(app.handle());
+            start_token_sync(app.handle());
             create_main_window(app.handle())?;
             // The menu, like the UI, follows the system language; the main
             // window rebuilds it when the user picks another one.
@@ -239,6 +284,7 @@ pub fn run() {
         .expect("error while building tauri application")
         .run(|app, event| {
             if let RunEvent::Exit = event {
+                sync_tokens(app);
                 let status = std::mem::replace(
                     &mut *app.state::<RcloneState>().0.lock().expect("rclone state lock"),
                     RcloneStatus::Failed("Umzug is quitting".into()),

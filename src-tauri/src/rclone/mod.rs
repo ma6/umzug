@@ -5,14 +5,16 @@
 pub mod allowlist;
 mod client;
 mod daemon;
+pub mod redact;
 
 pub use allowlist::{Denied, Roles};
 pub use client::CallError;
 pub use daemon::StartError;
+pub use redact::Redactor;
 
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
-use std::sync::{Mutex, RwLock};
+use std::sync::{Arc, Mutex, RwLock};
 use std::time::Duration;
 
 #[derive(Debug)]
@@ -41,15 +43,19 @@ pub struct Rclone {
     daemon: Mutex<daemon::Daemon>,
     socket: PathBuf,
     roles: RwLock<Roles>,
+    redactor: Arc<Redactor>,
 }
 
 impl Rclone {
     /// Starts `binary` (the sidecar next to the app's executable) with its
     /// files under `base` (the app data folder) and waits until it answers.
     pub fn start(binary: &Path, base: &Path) -> Result<Rclone, StartError> {
-        let daemon = daemon::Daemon::start(binary, base, |socket| client::post(socket, "core/version", &json!({})).is_ok())?;
+        let redactor = Arc::new(Redactor::default());
+        let daemon = daemon::Daemon::start(binary, base, Arc::clone(&redactor), |socket| {
+            client::post(socket, "core/version", &json!({})).is_ok()
+        })?;
         let socket = daemon.socket.clone();
-        Ok(Rclone { daemon: Mutex::new(daemon), socket, roles: RwLock::new(Roles::default()) })
+        Ok(Rclone { daemon: Mutex::new(daemon), socket, roles: RwLock::new(Roles::default()), redactor })
     }
 
     /// The sidecar's path for the running app: next to its executable
@@ -60,10 +66,24 @@ impl Rclone {
         Ok(exe.with_file_name("rclone"))
     }
 
-    /// Sends one rc call after the allowlist approved it.
+    /// Sends one rc call after the allowlist approved it. Error texts are
+    /// redacted: they may be shown or written to a report.
     pub fn call(&self, path: &str, params: Value) -> Result<Value, RcError> {
         allowlist::check(path, &params, &self.roles.read().expect("roles lock")).map_err(RcError::Denied)?;
-        client::post(&self.socket, path, &params).map_err(RcError::Call)
+        client::post(&self.socket, path, &params).map_err(|e| RcError::Call(self.redact_call_error(e)))
+    }
+
+    /// Registers secret values that must never appear in output.
+    pub fn redactor(&self) -> &Redactor {
+        &self.redactor
+    }
+
+    fn redact_call_error(&self, e: CallError) -> CallError {
+        match e {
+            CallError::Rclone { status, message } => CallError::Rclone { status, message: self.redactor.apply(&message) },
+            CallError::Protocol(m) => CallError::Protocol(self.redactor.apply(&m)),
+            other => other,
+        }
     }
 
     /// Starts a call as a job and returns its ID.
@@ -88,7 +108,7 @@ impl Rclone {
                     Ok(status)
                 } else {
                     let error = status.get("error").and_then(Value::as_str).unwrap_or("unknown error");
-                    Err(RcError::Job(error.to_owned()))
+                    Err(RcError::Job(self.redactor.apply(error)))
                 };
             }
             std::thread::sleep(poll);

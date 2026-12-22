@@ -62,7 +62,13 @@ impl Daemon {
     /// Starts `binary rcd` with its socket, cache and home under `base`
     /// (the app data folder), after ending what a crash left behind.
     /// `ready` is asked until it succeeds or the time is up.
-    pub fn start(binary: &Path, base: &Path, ready: impl Fn(&Path) -> bool) -> Result<Daemon, StartError> {
+    /// Every stderr line passes `redactor` before it is kept.
+    pub fn start(
+        binary: &Path,
+        base: &Path,
+        redactor: Arc<super::Redactor>,
+        ready: impl Fn(&Path) -> bool,
+    ) -> Result<Daemon, StartError> {
         let run = private_dir(&base.join("run"))?;
         let cache = private_dir(&base.join("cache"))?;
         clean_up_after_crash(&run, binary);
@@ -99,6 +105,7 @@ impl Daemon {
             let log = Arc::clone(&log);
             std::thread::spawn(move || {
                 for line in BufReader::new(stderr).lines().map_while(Result::ok) {
+                    let line = redactor.apply(&line);
                     let mut log = log.lock().expect("log lock");
                     if log.len() == LOG_LINES {
                         log.pop_front();
