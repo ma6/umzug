@@ -42,7 +42,7 @@ Dann committen (`chore: set up from template`) und pushen.
       `home.*`; Glossar in `docs/sprache.md` erweitern
 - [ ] Icon: `src-tauri/icons/source/<slug>.svg` (mit macOS-Rand) und
       `<slug>-full.svg` (randlos) gestalten, dann `scripts/make-icons.sh`
-- [ ] `docs/plaene/`: erster Plan, erste Tickets mit `prio-a/b/c`
+- [x] `docs/plaene/`: erster Plan, erste Tickets mit `prio-a/b/c`
 
 ## 4. GitHub
 
