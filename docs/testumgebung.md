@@ -92,3 +92,74 @@ OneDrive und werden mit Unit-Tests geprüft (#9).
 Für das OneDrive-Testkonto werden dieselben Dateien über onedrive.com
 hochgeladen (siehe unten). Namen, die OneDrive ablehnt, fehlen dann dort.
 Das ist so gewollt.
+
+## Ende-zu-Ende-Tests
+
+```sh
+scripts/test-e2e.sh          # richtet die Test-Nextcloud ein, falls nötig
+```
+
+Das Skript startet alle Rust-Tests mit `#[ignore]`. Ein normales
+`cargo test` lässt sie aus und braucht kein Docker.
+
+`tests/e2e_nextcloud.rs` geht über das echte rclone, die Kontoverwaltung und
+die Allowlist:
+
+- **Kopieren:** die Testdateien von einem Ordner auf dem Mac nach `nc-a`
+  (Konto `lucja`). Geprüft werden Name, Größe und Änderungsdatum jeder
+  Datei, der leere Ordner und dass die Quelle danach unverändert ist.
+- **Abgelehnte Namen:** Jeder Name, den `nc-a` ablehnt, muss mit dem Grund
+  des Servers als Fehler auftauchen. Die übrigen Dateien müssen trotzdem
+  ankommen.
+- **Upload-Grenze:** Über `grenzen` scheitert eine 2-MB-Datei mit 413.
+- **Volles Konto:** Bei `soeren` scheitert eine 60-MB-Datei am Kontingent.
+
+Jeder Test legt im Ziel einen eigenen Ordner an. Er löscht ihn am Ende über
+WebDAV, an rclone vorbei (rclone darf nicht löschen). Auch seine
+Schlüsselbund-Einträge löscht er wieder.
+
+### Schutz in den Tests
+
+`src-tauri/tests/common/mod.rs` hält Integrationstests auf Testdaten:
+
+- **`test_secret(name)`** liest nur aus dem Dienst
+  `com.martin-gude.umzug.test`, und nur Einträge `nextcloud-*` oder
+  `onedrive-*`. Den Dienst der App (`com.martin-gude.umzug.account`) liest
+  kein Test.
+- **`guard_nextcloud(url)`** lässt nur `http://127.0.0.1:8081` bis `8083`
+  zu.
+- **`guard_onedrive(konto)`** lässt nur das Konto zu, das unter
+  `onedrive-allowed-user` eingetragen ist. Fehlt der Eintrag, bricht der
+  Test ab.
+- Jeder neue Test gegen einen Server nimmt sich Adresse und Zugang über
+  diese Helfer, nie direkt. `tests/guards.rs` prüft die Helfer selbst.
+
+## OneDrive-Testkonto
+
+Für alles mit OneDrive (ab #7) gibt es ein eigenes, privates
+Microsoft-Konto, das nur Testdaten enthält. **Nie ein echtes Konto
+verwenden, auch nicht zum Lesen.**
+
+1. In einem privaten Browserfenster auf
+   [signup.live.com](https://signup.live.com) ein neues, kostenloses Konto
+   anlegen, z. B. `umzug-test-<name>@outlook.com`. Das Passwort kommt in den
+   Passwort-Manager, nicht ins Repo.
+2. Unter [onedrive.live.com](https://onedrive.live.com) anmelden und die
+   Testdateien hochladen: `scripts/make-fixtures.sh ~/Desktop/umzug-test
+   --gross`, dann den Ordner per Drag-and-drop in den Browser ziehen.
+   OneDrive lehnt manche Namen aus `Verboten/` ab. Das ist erwartet.
+3. Von Hand anlegen, was kein Skript kann:
+   - ein OneNote-Notizbuch mit einer Seite (onenote.com)
+   - den persönlichen Tresor öffnen und eine Datei hineinlegen
+   - ein Office-Dokument, das online erstellt wurde (Word im Browser)
+4. Für „Für mich freigegeben“: ein zweites Testkonto anlegen, dort einen
+   Ordner erstellen und für das erste Konto freigeben.
+5. Die Adresse des Testkontos für den Schutz eintragen:
+   ```sh
+   security add-generic-password -s com.martin-gude.umzug.test \
+     -a onedrive-allowed-user -w umzug-test-<name>@outlook.com
+   ```
+   Die Adresse ist kein Geheimnis, deshalb darf sie hier in der
+   Befehlszeile stehen.
+
+Die App-Registrierung bei Microsoft (Client-ID) beschreibt #7.

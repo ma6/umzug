@@ -54,7 +54,11 @@ npm run check               # Svelte- und TypeScript-Prüfung
 cd src-tauri && cargo test  # Rust-Tests
 cargo clippy --all-targets  # Rust-Lints (in src-tauri)
 scripts/check-licenses.sh   # alle Abhängigkeiten MIT-kompatibel?
+scripts/test-e2e.sh         # Ende-zu-Ende gegen die Test-Nextcloud (Docker)
 ```
+
+Tests laufen nur gegen Testdaten. Test-Nextcloud, Testdateien, OneDrive-
+Testkonto und der Schutz in den Tests: [testumgebung.md](testumgebung.md).
 
 Tests prüfen auch die Texte: gleiche Schlüssel in `de.json` und `en.json`,
 keine Ausrufezeichen, keine Großbuchstaben als Gestaltung, Auslassungspunkte
@@ -93,12 +97,14 @@ src-tauri/               Rust-Kern
   src/menu.rs            natives Menü, übersetzt
   src/rclone/            rclone-Sidecar: Start, rc-Aufrufe, Allowlist (siehe unten)
   tests/rclone_daemon.rs echtes rclone gegen Temp-Ordner: kopieren, prüfen, ablehnen
+  tests/e2e_nextcloud.rs Ende-zu-Ende gegen die Test-Nextcloud (#[ignore])
+  tests/common/          Helfer und Schutz: nur Test-Schlüsselbund, nur Test-Server
   tauri.conf.json        gemeinsame Konfiguration
   tauri.macos.conf.json  macOS: Overlay-Titelleiste, Transparenz für Vibrancy
   Entitlements.plist     Hardened Runtime, Ausnahmen
   capabilities/          Rechte der Fenster
   deny.toml, about.toml  Lizenz-Allowlist (cargo-deny, cargo-about)
-scripts/                 dev.sh, release.sh, build-rclone.sh, Lizenzen, Icons, Cask
+scripts/                 dev.sh, release.sh, build-rclone.sh, test-e2e.sh, make-fixtures.sh, Lizenzen, Icons, Cask
 test/nextcloud/          Test-Nextcloud per Docker (siehe testumgebung.md)
 sidecar/rclone/          Go-Modul des mitgelieferten rclone (siehe build.md)
 packaging/homebrew/      Vorlage des Homebrew-Casks

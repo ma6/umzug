@@ -175,8 +175,9 @@ Drei Stufen, wählbar, mit Empfehlung in der App:
 
 ### Namen, Konflikte, Grenzen
 
-- Namen, die das Ziel nicht erlaubt: rclone würde sie still mit
-  Unicode-Ersatzzeichen kodieren. Das verletzt „1:1“ ohne Wissen, also
+- Namen, die das Ziel nicht erlaubt: rclone kodiert sie für OneDrive still
+  mit Unicode-Ersatzzeichen, für Nextcloud gar nicht (die Datei scheitert,
+  Befund aus #4). Das verletzt „1:1“ ohne Wissen, also
   zeigt die Vorschau jede betroffene Datei mit dem künftigen Namen; Wahl:
   Ersatzzeichen (Standard), `_`, überspringen.
 - Dateien, die es im Ziel schon gibt: Standard überspringen
@@ -212,20 +213,37 @@ Drei Stufen, wählbar, mit Empfehlung in der App:
 
 ### Testumgebung
 
-- `test/nextcloud/compose.yml`: offizielles Nextcloud-Image + SQLite, Skript
-  legt Nutzende, Kontingent, verbotene Namen an; zweite Variante mit nginx
-  davor und kleinem `client_max_body_size` für Limit-Tests.
-- `test/nextcloud/compose.yml` startet bei Bedarf zwei Instanzen, für
-  Nextcloud → Nextcloud.
-- OneDrive: ein eigenes, privates Microsoft-Testkonto. Ein Skript
-  befüllt es mit Testdaten (Umlaute, verbotene Zeichen, lange Pfade, große
-  Datei); OneNote-Notizbuch und Tresor einmal von Hand.
-- Lokale Fixtures (`test/fixtures/`) erzeugen tückische Namen und Größen;
-  Ende-zu-Ende lokal → lokal und lokal → Docker-Nextcloud laufen ohne
-  Internet in `cargo test` (Integrationstests, Feature `e2e`).
-- Schutz: Test-Zugangsdaten liegen unter eigenen Schlüsselbund-Einträgen
-  `umzug-test-*`; Integrationstests lesen nur diese und brechen ab, wenn
-  das Konto nicht auf der Test-Liste steht.
+Gebaut in #4, beschrieben in [testumgebung.md](../testumgebung.md):
+
+- **Test-Nextcloud:** `test/nextcloud/` mit `nc-a` (Windows-taugliche Namen
+  erzwungen), `nc-b` (zweite Instanz) und `grenzen` (nginx mit 1 MB je
+  Anfrage). Je Instanz ein Konto mit 50 MB Kontingent und eins ohne Grenze.
+- **Testdateien:** `scripts/make-fixtures.sh` erzeugt tückische Namen und
+  Größen.
+- **Ende-zu-Ende-Tests:** `tests/e2e_nextcloud.rs` kopiert lokal →
+  Docker-Nextcloud. Die Tests sind `#[ignore]` und laufen mit
+  `scripts/test-e2e.sh`, ohne Internet.
+- **Schutz:** Test-Zugangsdaten liegen nur unter dem Dienst
+  `com.martin-gude.umzug.test`. `tests/common` liest nur Einträge
+  `nextcloud-*`/`onedrive-*` daraus und lässt nur `127.0.0.1:8081`–`8083`
+  und das eingetragene OneDrive-Testkonto zu.
+- **OneDrive:** ein eigenes, privates Microsoft-Testkonto, nach Anleitung
+  befüllt.
+
+Befunde aus #4 (Nextcloud 32, rclone 1.76), wichtig für #9 und #11:
+
+- **Verbotene Namen:** Für Nextcloud kodiert rclone verbotene Namen nicht
+  um. Jede betroffene Datei scheitert einzeln mit dem Grund des Servers,
+  der Rest wird kopiert. Die Vorschau muss die Regeln des Servers kennen.
+  Die Capabilities der Nextcloud (OCS) nennen sie.
+- **Lange Namen:** Nextcloud lehnt Namen über 250 Byte ab.
+- **Unicode-Form:** Nextcloud speichert Namen in NFC. Eine NFD-Datei vom Mac
+  kommt mit anderer Byte-Folge an. `check` und der Bericht müssen das als
+  gleich erkennen.
+- **Symbolische Links:** Sie werden nicht verfolgt (rclone meldet das als
+  NOTICE). Die Vorschau muss sie zeigen.
+- **Grenzen:** Kontingent voll ergibt 507, die Upload-Grenze eines Proxys
+  413. Beides scheitert je Datei.
 
 ## Tickets
 
