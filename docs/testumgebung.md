@@ -60,3 +60,35 @@ nur auf `127.0.0.1`.
 
 `teardown.sh` löscht Container, Daten und diese Einträge. Den Eintrag
 `onedrive-allowed-user` lässt es stehen.
+
+## Testdateien
+
+```sh
+scripts/make-fixtures.sh                     # nach testdata/fixtures (nicht im Git)
+scripts/make-fixtures.sh /pfad/zum/ordner --gross
+```
+
+Das Skript legt einen neuen Ordner an. Inhalt und Änderungsdatum sind bei
+jedem Aufruf gleich. Im Ordner liegt alles, was beim Kopieren schiefgehen
+kann:
+
+- **Namen:** Umlaute in NFC und NFD, griechische, japanische und hebräische
+  Schrift, Emoji, Leerzeichen am Anfang, Sonderzeichen, Backslash, ein Name
+  mit 204 Byte und einer mit 255 Byte (Nextcloud erlaubt 250).
+- **`Verboten/`:** Namen, die eine Windows-taugliche Nextcloud oder OneDrive
+  ablehnen: `: * ? " < > |`, Leerzeichen oder Punkt am Ende, `CON`, `aux`,
+  `desktop.ini`, `.htaccess`, `.part`.
+- **Besonderes:** versteckte Dateien, eine leere Datei, ein leerer Ordner
+  und ein symbolischer Link.
+- **Pfad und Datum:** ein Pfad mit über 400 Zeichen und Änderungsdaten von
+  1975 und 1999.
+- **Inhalte:** binäre Inhalte.
+- **`--gross`:** zusätzlich 30 MB (größer als ein Upload-Stück der
+  Nextcloud) und 300 MB. Beide belegen keinen Platz auf der Platte.
+
+Namen über 255 Byte kann macOS nicht anlegen. Solche Namen kommen nur aus
+OneDrive und werden mit Unit-Tests geprüft (#9).
+
+Für das OneDrive-Testkonto werden dieselben Dateien über onedrive.com
+hochgeladen (siehe unten). Namen, die OneDrive ablehnt, fehlen dann dort.
+Das ist so gewollt.
