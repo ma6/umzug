@@ -12,7 +12,9 @@
 //!   is our sidecar.
 
 use std::collections::VecDeque;
+use std::collections::hash_map::DefaultHasher;
 use std::fs;
+use std::hash::{Hash, Hasher};
 use std::io::{BufRead, BufReader};
 use std::os::unix::fs::{DirBuilderExt, PermissionsExt};
 use std::path::{Path, PathBuf};
@@ -76,8 +78,12 @@ impl Daemon {
         let me = std::process::id();
         let mut socket = run.join(format!("rc-{me}.sock"));
         if socket.as_os_str().len() > SOCKET_PATH_MAX {
+            // Shared by every base with a long path: the base's hash keeps
+            // two daemons of one process (tests) apart.
             let short = private_dir(&std::env::temp_dir().join("umzug-rc"))?;
-            socket = short.join(format!("rc-{me}.sock"));
+            let mut hasher = DefaultHasher::new();
+            base.hash(&mut hasher);
+            socket = short.join(format!("rc-{me}-{:016x}.sock", hasher.finish()));
         }
         let _ = fs::remove_file(&socket);
 
@@ -203,12 +209,20 @@ fn clean_up_after_crash(run: &Path, binary: &Path) {
         // Only a socket named after the dead app, so a damaged pidfile
         // cannot make us delete another file.
         if let Some(socket) = socket
-            && socket.file_name().is_some_and(|n| n.to_string_lossy() == format!("rc-{app_pid}.sock"))
+            && socket.file_name().is_some_and(|n| is_socket_of(&n.to_string_lossy(), app_pid))
         {
             let _ = fs::remove_file(socket);
         }
         let _ = fs::remove_file(entry.path());
     }
+}
+
+/// `rc-<pid>.sock` or, in the short fallback folder, `rc-<pid>-<hash>.sock`.
+fn is_socket_of(name: &str, app_pid: u32) -> bool {
+    let Some(rest) = name.strip_prefix(&format!("rc-{app_pid}")).and_then(|r| r.strip_suffix(".sock")) else {
+        return false;
+    };
+    rest.is_empty() || rest.strip_prefix('-').is_some_and(|h| h.len() == 16 && h.bytes().all(|b| b.is_ascii_hexdigit()))
 }
 
 fn is_alive(pid: u32) -> bool {
@@ -231,5 +245,20 @@ fn same_file(a: &Path, b: &Path) -> bool {
     match (fs::canonicalize(a), fs::canonicalize(b)) {
         (Ok(a), Ok(b)) => a == b,
         _ => false,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::is_socket_of;
+
+    #[test]
+    fn only_sockets_named_after_the_app_are_its_own() {
+        assert!(is_socket_of("rc-42.sock", 42));
+        assert!(is_socket_of("rc-42-0123456789abcdef.sock", 42));
+        assert!(!is_socket_of("rc-421.sock", 42));
+        assert!(!is_socket_of("rc-42-0123.sock", 42));
+        assert!(!is_socket_of("rc-42-../../etc/x.sock", 42));
+        assert!(!is_socket_of("rc-42.sock.bak", 42));
     }
 }
