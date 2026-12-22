@@ -163,6 +163,25 @@ Drei Stufen, wählbar, mit Empfehlung in der App:
   Test-Upload von 2 Chunks in einen versteckten Ordner `.umzug-probe` würde
   unbekannte Grenzen vorab zeigen; nur mit Zustimmung in der Vorschau, und
   weil Löschen tabu ist, bliebe die Datei liegen (siehe offene Fragen).
+- **Umsetzung in #6** (`src-tauri/src/nextcloud.rs`):
+  - Die Adresse wird normalisiert: `https://` ergänzt, Pfade in die
+    Oberfläche abgeschnitten, Unterordner bleiben.
+  - http nur im Heimnetz (private IPs, `.local`, dieser Mac), nach einer
+    Warnung. Martins Entscheidung.
+  - https nur mit gültigem Zertifikat, geprüft von macOS.
+  - Die WebDAV-Adresse nutzt die Benutzer-ID aus `ocs/v1.php/cloud/user`,
+    nicht den Anmeldenamen.
+- **Bekannte Anbieter** (`nextcloud::provider`, Stand Dezember 2026). Die
+  App nennt sie und erklärt, dass sich Grenzen dort nicht einstellen lassen.
+  Zahlen trägt sie erst ein, wenn sie gemessen sind (Vorschau, #9).
+
+  | Anbieter | Erkannt an |
+  |---|---|
+  | Hetzner Storage Share | `*.your-storageshare.de` |
+  | MagentaCLOUD (Telekom) | `magentacloud.de` |
+
+  IONOS fehlt noch: Die Adressen der Nextcloud-Angebote dort sind nicht
+  einheitlich. Das kommt nach, sobald ein Beispiel vorliegt.
 
 ### Nextcloud als Quelle (#29)
 

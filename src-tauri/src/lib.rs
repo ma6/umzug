@@ -1,5 +1,6 @@
 pub mod accounts;
 mod menu;
+pub mod nextcloud;
 pub mod rclone;
 pub mod secrets;
 
