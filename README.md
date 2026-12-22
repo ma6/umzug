@@ -51,13 +51,14 @@ Windows, Linux and Intel Macs are planned.
 |---|---|---|
 | OneDrive (personal Microsoft account) | planned first | planned next |
 | Nextcloud (your own server or a provider) | planned next | planned first |
-| A folder on your Mac | planned first | planned first |
+| A folder on your Mac | available | available |
 
 OneDrive for work or school (Business, SharePoint) is not supported. Other
 providers are not planned.
 
 **iCloud Drive** has no open interface for other apps. The only way is
-through the iCloud Drive folder on your Mac, used as a folder on your Mac.
+through the iCloud Drive folder on your Mac, used as a folder on your Mac
+(see [Add a folder on your Mac](#add-a-folder-on-your-mac)).
 
 ## Install
 
@@ -105,6 +106,27 @@ runs straight from the `.dmg`, drag it to Applications first.
 
 <!-- How to use the app, one section per task. Use the English terms from
      docs/sprache.md and en.json exactly as they appear in the app. -->
+
+### Add a folder on your Mac
+
+A folder on your Mac can be the source or the destination of a move. It is
+also a safe way to try Umzug before you connect an account.
+
+1. In the main window, under **Your locations**, click **Add a folder on
+   your Mac…** and choose the folder.
+2. The folder shows up in the list with its path. If you move or rename it
+   in the Finder, Umzug says so; remove it and add it again.
+
+**Remove…** only takes the folder off the list. The folder and its files
+stay on your Mac.
+
+If the folder is on your Desktop or in Documents or Downloads, macOS may
+ask whether Umzug may access it. Allow it, or Umzug cannot read the files.
+
+**iCloud Drive:** choose the iCloud Drive folder (or a folder in it). First
+turn off **Optimise Mac Storage** (System Settings › your name › iCloud ›
+iCloud Drive) and wait until all files are downloaded. Otherwise each file
+has to be downloaded during the move, which is slow and may fail.
 
 ## Privacy
 

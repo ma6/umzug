@@ -10,6 +10,7 @@
   import { loadSettings, settings } from "$lib/settings.svelte";
   import { UPDATE_FOUND, UPDATE_INSTALL, updater } from "$lib/update/updater.svelte";
   import UpdateNotice from "$lib/components/UpdateNotice.svelte";
+  import PlacesList from "$lib/components/PlacesList.svelte";
 
   function openSettings() {
     void invoke("open_settings", { title: t("settings.title") });
@@ -56,10 +57,8 @@
 
   <main class="content">
     <div class="titlebar" data-tauri-drag-region></div>
-    <div class="empty">
-      <h1>{t("home.title")}</h1>
-      <p class="text-secondary">{t("home.empty")}</p>
-      <button class="button button--primary" type="button" onclick={openSettings}>{t("home.openSettings")}</button>
+    <div class="page">
+      <PlacesList />
     </div>
   </main>
 </div>
@@ -94,10 +93,8 @@
     background: var(--surface);
   }
 
-  .empty {
-    display: grid;
-    justify-items: start;
-    gap: var(--space-3);
+  .page {
     padding: var(--space-5) var(--space-6);
+    overflow-y: auto;
   }
 </style>

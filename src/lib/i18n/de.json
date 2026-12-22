@@ -5,10 +5,36 @@
   "sidebar": {
     "label": "Seitenleiste"
   },
-  "home": {
-    "title": "Von einem Cloud-Speicher zum anderen umziehen",
-    "empty": "Bald verbindest du hier deine Konten, z. B. OneDrive und Nextcloud, und kopierst alle Dateien vom einen zum anderen. Deine Quelle bleibt dabei unverändert. Farbschema, Sprache und Updates findest du in den Einstellungen.",
-    "openSettings": "Einstellungen …"
+  "places": {
+    "title": "Deine Speicherorte",
+    "intro": "Speicherorte sind die Konten und Ordner, zwischen denen Umzug kopiert. Mit einem Ordner auf deinem Mac kannst du Umzug gefahrlos ausprobieren.",
+    "empty": "Noch keine Speicherorte. Füge einen Ordner auf deinem Mac hinzu. Konten bei OneDrive und Nextcloud kommen bald dazu.",
+    "addFolder": "Ordner auf deinem Mac hinzufügen …",
+    "chooseFolder": "Ordner für Umzug wählen",
+    "kind": {
+      "local": "Ordner auf deinem Mac",
+      "onedrive": "OneDrive",
+      "webdav-nextcloud": "Nextcloud"
+    },
+    "missing": "Ordner nicht gefunden. Wurde er verschoben oder umbenannt? Dann entferne ihn hier und füge ihn neu hinzu.",
+    "remove": "Entfernen …",
+    "removeLabel": "„{label}“ entfernen …",
+    "removeConfirm": {
+      "title": "„{label}“ aus Umzug entfernen?",
+      "message": "Der Ordner und seine Dateien bleiben auf deinem Mac. Umzug vergisst nur den Eintrag.",
+      "ok": "Entfernen",
+      "cancel": "Behalten"
+    },
+    "added": "„{label}“ hinzugefügt.",
+    "already": "„{label}“ ist schon in der Liste.",
+    "removed": "„{label}“ entfernt.",
+    "error": {
+      "missing": "Diesen Ordner gibt es nicht mehr. Wähle einen anderen.",
+      "notAFolder": "Das ist kein Ordner. Wähle einen Ordner.",
+      "notAllowed": "Diesen Ordner kann Umzug nicht verwenden. Wähle einen Ordner mit deinen Dateien, z. B. in deinem Benutzerordner.",
+      "unavailable": "Umzug konnte die Liste deiner Speicherorte nicht laden. Beende Umzug und öffne es erneut.",
+      "failed": "Das hat nicht geklappt. Versuche es noch einmal."
+    }
   },
   "settings": {
     "title": "Einstellungen",

@@ -5,10 +5,36 @@
   "sidebar": {
     "label": "Sidebar"
   },
-  "home": {
-    "title": "Move from one cloud storage provider to another",
-    "empty": "Soon you will connect your accounts here, such as OneDrive and Nextcloud, and copy all your files from one to the other. Your source stays unchanged. Colour scheme, language and updates are in Settings.",
-    "openSettings": "Settings…"
+  "places": {
+    "title": "Your locations",
+    "intro": "Locations are the accounts and folders Umzug copies between. A folder on your Mac is a safe way to try Umzug.",
+    "empty": "No locations yet. Add a folder on your Mac. Accounts at OneDrive and Nextcloud are coming soon.",
+    "addFolder": "Add a folder on your Mac…",
+    "chooseFolder": "Choose a folder for Umzug",
+    "kind": {
+      "local": "Folder on your Mac",
+      "onedrive": "OneDrive",
+      "webdav-nextcloud": "Nextcloud"
+    },
+    "missing": "Folder not found. Was it moved or renamed? Then remove it here and add it again.",
+    "remove": "Remove…",
+    "removeLabel": "Remove “{label}”…",
+    "removeConfirm": {
+      "title": "Remove “{label}” from Umzug?",
+      "message": "The folder and its files stay on your Mac. Umzug only forgets the entry.",
+      "ok": "Remove",
+      "cancel": "Keep"
+    },
+    "added": "“{label}” added.",
+    "already": "“{label}” is already in the list.",
+    "removed": "“{label}” removed.",
+    "error": {
+      "missing": "This folder no longer exists. Choose another one.",
+      "notAFolder": "This is not a folder. Choose a folder.",
+      "notAllowed": "Umzug cannot use this folder. Choose a folder with your files, for example in your home folder.",
+      "unavailable": "Umzug could not load your locations. Quit Umzug and open it again.",
+      "failed": "That did not work. Try again."
+    }
   },
   "settings": {
     "title": "Settings",

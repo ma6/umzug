@@ -17,6 +17,7 @@
     "os:default",
     "store:default",
     "dialog:allow-ask",
+    "dialog:allow-open",
     "updater:default",
     "process:allow-restart"
   ]

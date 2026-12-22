@@ -86,17 +86,19 @@ src/                     Oberfläche (SvelteKit, nur Client, kein SSR)
   lib/i18n/              Texte de/en, t()
   lib/format.ts          Zahlen, Prozente, Größen je Sprache
   lib/announcer.svelte.ts Ansagen für Screenreader (Live-Region im Layout)
+  lib/accounts.svelte.ts Speicherorte: Liste, Ordner hinzufügen, entfernen
   lib/settings.svelte.ts Einstellungen (tauri-plugin-store, fensterübergreifend)
   lib/theme.ts           hell/dunkel nach dem System oder nach Wahl
   lib/platform.ts        Plattform-Erkennung und Verhaltensunterschiede
   lib/styles/            tokens.css, base.css, settings.css, platform/<os>.css
-  lib/components/        Svelte-Komponenten
+  lib/components/        Svelte-Komponenten (PlacesList: „Deine Speicherorte“)
 static/theme-init.js     setzt Theme, Plattform und Sprache vor dem ersten Zeichnen
 src-tauri/               Rust-Kern
   src/lib.rs             Fenster, Plugins, Befehle
   src/menu.rs            natives Menü, übersetzt
   src/rclone/            rclone-Sidecar: Start, rc-Aufrufe, Allowlist (siehe unten)
   tests/rclone_daemon.rs echtes rclone gegen Temp-Ordner: kopieren, prüfen, ablehnen
+  tests/e2e_local.rs     Ende-zu-Ende Ordner → Ordner mit den Testdateien
   tests/e2e_nextcloud.rs Ende-zu-Ende gegen die Test-Nextcloud (#[ignore])
   tests/common/          Helfer und Schutz: nur Test-Schlüsselbund, nur Test-Server
   tauri.conf.json        gemeinsame Konfiguration
@@ -261,6 +263,13 @@ Passwörter und Tokens liegen nur im Schlüsselbund (Regel 6 in `CLAUDE.md`).
   App-Datenordner enthält nur, was nicht geheim ist (Art, Name, Server,
   Anmeldename, Laufwerk). Welche Felder geheim sind, legt `Kind::secret_keys`
   fest; `Accounts::add` lehnt ein geheimes Feld in `params` ab.
+- **Ordner auf dem Mac** (`Accounts::add_folder`): ein `local`-Konto ohne
+  Geheimnis. Der Ordner steht als echter Pfad (Links aufgelöst) in
+  `params.path`, geht aber nicht als Option an rclone, sondern in den
+  fs-String (`Accounts::fs`). Abgelehnt werden `/` und der App-Datenordner;
+  derselbe Ordner wird nicht doppelt angelegt. Die Oberfläche bekommt nur
+  `Place` (`lib.rs`): Name, Art, Pfad, ob der Ordner noch da ist; Fehler
+  als Text-Schlüssel (`places.error.*`).
 - **Zu rclone:** `Accounts::activate` liest den Schlüsselbund und legt das
   Konto mit `config/create` im Speicher von rclone an, über den Socket
   (`obscure`, `nonInteractive`). Nie als Datei, Argument oder Umgebung.
