@@ -53,7 +53,7 @@ Nutzende ist. Sie nutzt die englischen Begriffe aus dem Glossar und
 | Beschriftung | Nomen, keine Frage, nie nur Platzhalter | „Farbschema“ |
 | Pflichtfeld | in Worten markieren: „(erforderlich)“ | |
 | Hinweis | Regel oder Format vorher nennen, nicht die Beschriftung wiederholen | „„System“ folgt der Einstellung deines Betriebssystems.“ |
-| Fehler | erst was nicht geht, dann was zu tun ist; sagen, ob Eingaben erhalten bleiben | „Muster konnte nicht nach Updates suchen. Prüf deine Internetverbindung und versuch es noch einmal.“ |
+| Fehler | erst was nicht geht, dann was zu tun ist; sagen, ob Eingaben erhalten bleiben | „Umzug konnte nicht nach Updates suchen. Prüf deine Internetverbindung und versuch es noch einmal.“ |
 | Laden | sagen, was passiert, und in der Live-Region ansagen (`announce()`) | „Suche nach Updates …“ |
 | Leerer Zustand | Zweck erklären und erste Handlung anbieten | |
 | Löschen | kein „Sind Sie sicher?“; Umfang und Folge nennen; Abbrechen sagt, was stattdessen passiert | „Eintrag löschen“ / „Eintrag behalten“ |
@@ -92,7 +92,7 @@ auftauchen.
 
 | Deutsch | Englisch | Bedeutung |
 |---|---|---|
-| Muster | Muster | Name der App, in allen Sprachen gleich, wird nicht übersetzt |
+| Umzug | Umzug | Name der App, in allen Sprachen gleich, wird nicht übersetzt |
 | Einstellungen | Settings | eigenes Fenster, ⌘, |
 | Datei (Menü) | File | Menü mit Fenster- und Dateibefehlen; heißt im heutigen macOS „Datei“, nicht mehr „Ablage“ |
 | Darstellung | appearance | Bereich der Einstellungen (Farbschema, Sprache); Menü „Darstellung“ |
@@ -102,3 +102,14 @@ auftauchen.
 | Nach Updates suchen | check for updates | bei GitHub nach einer neuen Version fragen; beim Start oder mit „Jetzt suchen“ |
 | Neuerungen | what’s new | die Release-Notes einer Version auf GitHub |
 | Drittlizenzen | third-party licences | Lizenzen aller mitgelieferten Software, im Fenster „Über“ |
+| Cloud-Speicher | cloud storage provider | ein Anbieter wie OneDrive, Nextcloud, Dropbox oder Google Drive |
+| Konto | account | ein verbundenes Konto bei einem Anbieter; mehrere pro Anbieter möglich |
+| Quelle | source | Konto und Ordner, aus dem kopiert wird; wird nur gelesen |
+| Ziel | destination | Konto und Ordner, in den kopiert wird |
+| Ordner auf deinem Mac | folder on your Mac | lokaler Ordner als Quelle oder Ziel |
+| Vorschau | preview | Übersicht vor dem Kopieren: Anzahl, Größe, Platz im Ziel, Probleme |
+| Kopieren | copy | der eigentliche Lauf; nie „synchronisieren“ |
+| Prüfen | check | Vergleich jeder kopierten Datei mit der Quelle (Größe, Prüfsumme) |
+| Prüfsumme | checksum | Fingerabdruck des Inhalts einer Datei |
+| Bericht | report | Ergebnis eines Laufs: kopiert, übersprungen, fehlgeschlagen |
+| Fortsetzen | resume | einen unterbrochenen Lauf weiterführen, ohne Kopiertes erneut zu übertragen |

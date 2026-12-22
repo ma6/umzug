@@ -6,12 +6,12 @@
 #   scripts/update-cask.sh <version> <sha256>
 #   scripts/update-cask.sh --dry-run <folder> <version> <sha256>
 #
-# --dry-run only writes <folder>/Casks/muster.rb and pushes nothing.
+# --dry-run only writes <folder>/Casks/umzug.rb and pushes nothing.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 TAP="ma6/homebrew-tap"
-TEMPLATE="packaging/homebrew/muster.rb.template"
+TEMPLATE="packaging/homebrew/umzug.rb.template"
 
 dry=""
 if [[ "${1:-}" == "--dry-run" ]]; then
@@ -32,12 +32,12 @@ fi
 
 write_cask() {
   mkdir -p "$1/Casks"
-  sed -e "s/@VERSION@/$version/" -e "s/@SHA256@/$sha/" "$TEMPLATE" > "$1/Casks/muster.rb"
+  sed -e "s/@VERSION@/$version/" -e "s/@SHA256@/$sha/" "$TEMPLATE" > "$1/Casks/umzug.rb"
 }
 
 if [[ -n "$dry" ]]; then
   write_cask "$dry"
-  echo "Geschrieben: $dry/Casks/muster.rb"
+  echo "Geschrieben: $dry/Casks/umzug.rb"
   exit 0
 fi
 
@@ -46,11 +46,11 @@ trap 'rm -rf "$work"' EXIT
 gh repo clone "$TAP" "$work/tap" -- --quiet
 write_cask "$work/tap"
 cd "$work/tap"
-if git diff --quiet -- Casks/muster.rb && git ls-files --error-unmatch Casks/muster.rb >/dev/null 2>&1; then
+if git diff --quiet -- Casks/umzug.rb && git ls-files --error-unmatch Casks/umzug.rb >/dev/null 2>&1; then
   echo "Cask ist schon auf $version."
   exit 0
 fi
-git add Casks/muster.rb
-git commit --quiet -m "muster $version"
+git add Casks/umzug.rb
+git commit --quiet -m "umzug $version"
 git push --quiet origin HEAD
-echo "Cask muster $version nach $TAP gepusht."
+echo "Cask umzug $version nach $TAP gepusht."

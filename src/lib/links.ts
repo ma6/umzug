@@ -1,7 +1,7 @@
 // Addresses outside the app, kept in one place.
 
 /** The project on GitHub. */
-export const REPO_URL = "https://github.com/ma6/muster";
+export const REPO_URL = "https://github.com/ma6/umzug";
 
 /** The author's website. */
 export const WEBSITE_URL = "https://martin-gude.com";

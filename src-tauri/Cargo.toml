@@ -1,15 +1,15 @@
 [package]
-name = "muster"
+name = "umzug"
 version = "0.1.0"
-description = "Muster: description of the app"
+description = "Copy all your files one to one from one cloud storage provider to another."
 authors = ["Martin Gude"]
 license = "MIT"
-repository = "https://github.com/ma6/muster"
+repository = "https://github.com/ma6/umzug"
 edition = "2024"
 
 [lib]
 # The `_lib` suffix keeps the lib name apart from the bin name (cargo#8519).
-name = "muster_lib"
+name = "umzug_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]

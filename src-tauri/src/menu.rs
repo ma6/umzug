@@ -12,7 +12,7 @@ use tauri::menu::{Menu, MenuItem, PredefinedMenuItem, Submenu};
 use tauri::{AppHandle, Runtime};
 
 /// The app's name: same in every language, never translated.
-pub const APP_NAME: &str = "Muster";
+pub const APP_NAME: &str = "Umzug";
 
 pub const SETTINGS_ID: &str = "settings";
 /// Our own About window: the standard panel cannot show the licence texts.

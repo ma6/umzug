@@ -4,7 +4,7 @@ Short version: **please don't, and use it freely anyway.**
 
 ## There is no support
 
-Muster is MIT licensed. Use it, change it, ship it, sell what you build
+Umzug is MIT licensed. Use it, change it, ship it, sell what you build
 with it — keep the notice and you are done. Nothing is owed in return, and
 nothing is owed to you: no support, no answers, no fixes on a schedule, no
 compatibility promise to anybody who is not paying for one.
@@ -37,9 +37,9 @@ the cost, and it is not one this project is set up to carry.
 
 Good — that is what the licence is for. Things worth knowing before you do:
 
-- **Change the identifier.** `com.martin-gude.muster` in
+- **Change the identifier.** `com.martin-gude.umzug` in
   `src-tauri/tauri.conf.json` decides where settings and data live. Keep it
-  and your build shares them with Muster.
+  and your build shares them with Umzug.
 - **Change the update key.** `plugins.updater.pubkey` and the endpoint in
   `tauri.conf.json` point to this project's releases.
 - **Regenerate the notices.** After changing dependencies, run

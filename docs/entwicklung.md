@@ -16,18 +16,18 @@ scripts/dev.sh
 ```
 
 `scripts/dev.sh` startet `npm run tauri dev` mit einem Konfig-Overlay, damit
-Fenster, Dock und ⌘-Tab „Muster (dev)“ zeigen. So lässt sich der Dev-Build
+Fenster, Dock und ⌘-Tab „Umzug (dev)“ zeigen. So lässt sich der Dev-Build
 nie mit der installierten App verwechseln, die daneben laufen darf. Das
 Overlay ersetzt das `windows`-Array als Ganzes; das Skript übernimmt deshalb
 das Hauptfenster aus `tauri.conf.json` bzw. `tauri.macos.conf.json` und
-ändert nur den Titel. Menüpunkte („Über Muster“, „Muster beenden“) zeigen
+ändert nur den Titel. Menüpunkte („Über Umzug“, „Umzug beenden“) zeigen
 weiter den echten Namen (`APP_NAME` in `menu.rs`).
 
 **Dev-Build beenden:** über den Pfad, nicht über den Namen.
-`pgrep -x muster` findet auch `/Applications/Muster.app`:
+`pgrep -x umzug` findet auch `/Applications/Umzug.app`:
 
 ```sh
-pgrep -f target/debug/muster   # nur der Dev-Build
+pgrep -f target/debug/umzug   # nur der Dev-Build
 ps -o lstart,comm -p <pid>     # vor dem kill prüfen
 ```
 
@@ -64,7 +64,7 @@ src/                     Oberfläche (SvelteKit, nur Client, kein SSR)
   routes/+layout.svelte  lädt Styles, Einstellungen, Theme, Sprache, Menüsprache
   routes/+page.svelte    Hauptfenster: Seitenleiste (Vibrancy) und Inhalt
   routes/settings/       Einstellungsfenster (eigenes natives Fenster)
-  routes/about/          „Über Muster“: Icon, Version, Links, Lizenz, Drittlizenzen
+  routes/about/          „Über Umzug“: Icon, Version, Links, Lizenz, Drittlizenzen
   lib/links.ts           Adressen außerhalb der App (GitHub, Website, Releases)
   lib/update/            Updates: suchen, laden, neu starten
   lib/i18n/              Texte de/en, t()
@@ -156,7 +156,7 @@ optional `section`: Ein neues Fenster öffnet `settings?section=…`, ein
 offenes bekommt das Event `settings://section`. Neue Bereiche in
 `SECTIONS` (Svelte) und `SETTINGS_SECTIONS` (`lib.rs`) eintragen.
 
-**Ein Muster für alle Bereiche:** Jeder Bereich ist aufgebaut wie die
+**Ein Umzug für alle Bereiche:** Jeder Bereich ist aufgebaut wie die
 macOS-Systemeinstellungen: Titel, Einleitung, dann Gruppen aus Zeilen. Die
 Klassen stehen in `src/lib/styles/settings.css` (nur unter `.settings`):
 `.pane`, `.rows-group` mit `.rows__title` und `.rows__note`, `.rows` als

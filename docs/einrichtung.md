@@ -36,9 +36,9 @@ Dann committen (`chore: set up from template`) und pushen.
 
 ## 3. Inhalt
 
-- [ ] `CLAUDE.md`: zwei, drei Sätze, was die App tut und was nicht
-- [ ] `README.md`: Beschreibung, Requirements, Privacy an die App anpassen
-- [ ] Texte in `src/lib/i18n/de.json` und `en.json`: `about.tagline`,
+- [x] `CLAUDE.md`: zwei, drei Sätze, was die App tut und was nicht
+- [x] `README.md`: Beschreibung, Requirements, Privacy an die App anpassen
+- [x] Texte in `src/lib/i18n/de.json` und `en.json`: `about.tagline`,
       `home.*`; Glossar in `docs/sprache.md` erweitern
 - [ ] Icon: `src-tauri/icons/source/<slug>.svg` (mit macOS-Rand) und
       `<slug>-full.svg` (randlos) gestalten, dann `scripts/make-icons.sh`
@@ -53,7 +53,7 @@ gh label create prio-c --color 0E8A16 --description "irgendwann"
 gh label create später --color C5DEF5 --description "bewusst zurückgestellt"
 ```
 
-- [ ] Repo-Einstellungen: Wiki und Projects aus, Pull Requests aus,
+- [x] Repo-Einstellungen: Wiki und Projects aus, Pull Requests aus,
       Issues nur für Collaborators (siehe `CONTRIBUTING.md`)
 - [ ] Security → Private vulnerability reporting an (siehe `SECURITY.md`)
 - [ ] Vor dem ersten Release: Repo öffentlich, sonst können installierte

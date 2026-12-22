@@ -1,11 +1,56 @@
-# Muster
+# Umzug
 
 Desktop-App (Tauri 2 + Svelte 5 + Rust). Fokus macOS (Apple Silicon);
 Windows und Linux sind vorgesehen.
 
-<!-- Nach dem Einrichten: hier in zwei, drei Sätzen sagen, was die App tut
-     und was ausdrücklich nicht Teil der App ist. -->
+Umzug kopiert alle Dateien eines Cloud-Speichers vollständig und 1:1 zu
+einem anderen: Ordnerstruktur, Dateinamen, Änderungsdatum. Die App ist eine
+verständliche Oberfläche für Mac-Nutzende über rclone (mitgeliefert als
+signierter Tauri-Sidecar, gesteuert über die Remote-Control-API `rclone rcd`).
+**Hauptweg ist OneDrive → Nextcloud**: Er wird zuerst vollständig gebaut,
+getestet und dokumentiert; die Architektur bleibt offen für beliebige Paare.
 
+Nicht Teil der App: Zwei-Wege-Sync, Backup im Hintergrund, Löschen in der
+Quelle, Freigaben und Berechtigungen übertragen (höchstens als Liste im
+Bericht), Versionen und Papierkorb der Quelle, E-Mail, Kalender,
+Fotos-Mediatheken, eine allgemeine rclone-Oberfläche mit allen Optionen.
+
+## Grundprinzip (verbindlich, wichtiger als jede Funktion)
+
+Jede Änderung muss diese Regeln einhalten. Ein Widerspruch ist ein Fehler,
+kein Abwägungsfall; im Zweifel anhalten und fragen.
+
+1. **Die Quelle wird nur gelesen.** Kein Löschen, Verschieben, Umbenennen,
+   kein Schreiben von Metadaten.
+2. **Im Ziel wird nichts überschrieben oder gelöscht, was die Person nicht
+   vorher gesehen und bestätigt hat** (Vorschau, Wahl je Problemart).
+3. **Nur `copy`, `copyto` und `check`.** Die App ruft nie `sync`, `move`,
+   `moveto`, `delete`, `deletefile`, `purge`, `rmdir(s)`, `cleanup` oder
+   `bisync` auf, auch nicht über `operations/*` der rc-API. Eine Allowlist
+   im Rust-Code erzwingt das, mit Test.
+4. **Jede kopierte Datei wird geprüft:** Größe immer, Prüfsumme wo beide
+   Anbieter eine gemeinsame haben. Am Ende steht ein Bericht: kopiert,
+   übersprungen (mit Grund), fehlgeschlagen.
+5. **Abbrechen und Fortsetzen jederzeit**, auch nach Absturz, Neustart oder
+   Ruhezustand, ohne bereits Kopiertes erneut zu übertragen.
+6. **Zugangsdaten und Tokens nur im Schlüsselbund von macOS.** Nie in
+   Dateien, Logs, Berichten, Fehlermeldungen, Befehlszeilen-Argumenten oder
+   Umgebungsvariablen. Keine `rclone.conf` im Klartext. Konten werden zur
+   Laufzeit über die rc-API angelegt; erneuerte Tokens gehen zurück in den
+   Schlüsselbund.
+7. **Kein eigener Server, keine Telemetrie.** Die Daten gehen direkt vom
+   einen Anbieter über den Mac zum anderen.
+
+## Tests nur gegen Testdaten (verbindlich)
+
+Tests, Probeläufe und Entwicklung laufen nur gegen Testkonten (eigenes
+OneDrive-Testkonto), eine Test-Nextcloud (lokal per Docker) oder den lokalen
+Ordner, **nie gegen echte Daten von Martin**. Zugangsdaten echter Konten
+werden in Tests nie verwendet, auch nicht lesend.
+
+## Projekt
+
+- Plan des ersten Ausbaus: [docs/plaene/](docs/plaene/)
 - Einrichtung aus der Vorlage (einmalig): [docs/einrichtung.md](docs/einrichtung.md)
 - Setup, Befehle, Aufbau: [docs/entwicklung.md](docs/entwicklung.md)
 - `.dmg` bauen, Signatur, Updates, Release, Homebrew: [docs/build.md](docs/build.md)
@@ -16,10 +61,11 @@ Windows und Linux sind vorgesehen.
 - Styles: nur semantische Variablen aus `src/lib/styles/tokens.css`, Plattform-
   Werte in `src/lib/styles/platform/<os>.css`, hell und dunkel immer beide
 - Lizenz MIT: neue Abhängigkeiten müssen `scripts/check-licenses.sh` bestehen,
-  danach `scripts/make-notices.sh`
-- App zum Testen immer mit `scripts/dev.sh` starten (heißt dann „Muster (dev)“).
-  Den Dev-Build über seinen Pfad (`target/debug/muster`) beenden, nie über den
-  Namen: `pgrep -x muster` trifft auch die installierte App.
+  danach `scripts/make-notices.sh`. Das gilt auch für die rclone-Binary und
+  ihre Go-Abhängigkeiten.
+- App zum Testen immer mit `scripts/dev.sh` starten (heißt dann „Umzug (dev)“).
+  Den Dev-Build über seinen Pfad (`target/debug/umzug`) beenden, nie über den
+  Namen: `pgrep -x umzug` trifft auch die installierte App.
 - Während `scripts/release.sh` läuft, keine Prozesslisten mit Umgebung oder
   vollen Argumenten (`pgrep -fl`, `ps eww`): Sie zeigen den Update-Schlüssel.
   Fortschritt nur über das Log.

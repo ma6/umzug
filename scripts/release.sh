@@ -11,11 +11,11 @@ cd "$(dirname "$0")/.."
 version="${1:?Version fehlt, z. B. 0.2.0}"
 tag="v$version"
 notes="docs/releases/$version.md"
-dmg="src-tauri/target/release/bundle/dmg/Muster_${version}_aarch64.dmg"
-app="src-tauri/target/release/bundle/macos/Muster.app"
+dmg="src-tauri/target/release/bundle/dmg/Umzug_${version}_aarch64.dmg"
+app="src-tauri/target/release/bundle/macos/Umzug.app"
 # Updates: the signed archive of the app and its signature.
 archive="$app.tar.gz"
-endpoint="https://github.com/ma6/muster/releases/latest/download/latest.json"
+endpoint="https://github.com/ma6/umzug/releases/latest/download/latest.json"
 # Signed with a free "Apple Development" certificate: its team ID gives the
 # keychain a partition that stays the same across updates, so "Always Allow"
 # for keychain items lasts. See docs/build.md, "Signatur".
@@ -37,14 +37,14 @@ git rev-parse -q --verify "refs/tags/$tag" >/dev/null && fail "Tag $tag gibt es 
 gh release view "$tag" >/dev/null 2>&1 && fail "Release $tag gibt es schon."
 [[ -f "$notes" ]] || fail "Release-Notes fehlen: $notes"
 identities="$(security find-identity -v -p codesigning | sed -n 's/.*"\(Apple Development: [^"]*\)".*/\1/p' | sort -u)"
-if [[ -n "${MUSTER_SIGNING_IDENTITY:-}" ]]; then
-  identity="$MUSTER_SIGNING_IDENTITY"
+if [[ -n "${UMZUG_SIGNING_IDENTITY:-}" ]]; then
+  identity="$UMZUG_SIGNING_IDENTITY"
   grep -qxF "$identity" <<<"$identities" || fail "Zertifikat „$identity“ fehlt oder ist ungültig."
 else
   [[ -n "$identities" ]] ||
     fail "Kein gültiges Zertifikat „Apple Development“. In Xcode anlegen, siehe docs/build.md (Signatur)."
   [[ "$(wc -l <<<"$identities")" -eq 1 ]] ||
-    fail "Mehrere Zertifikate „Apple Development“, wähle eins mit MUSTER_SIGNING_IDENTITY: $identities"
+    fail "Mehrere Zertifikate „Apple Development“, wähle eins mit UMZUG_SIGNING_IDENTITY: $identities"
   identity="$identities"
 fi
 expires="$(security find-certificate -c "$identity" -p | openssl x509 -noout -enddate | cut -d= -f2)"
@@ -73,11 +73,11 @@ trap 'rm -rf "$work" "$keys"' EXIT
 chmod 700 "$keys"
 signing_key="$keys/update.key"
 # printf is a builtin: the key never appears in an argument list either.
-(umask 077 && printf '%s' "$(security find-generic-password -s muster-updater-key -w 2>/dev/null)" > "$signing_key") &&
+(umask 077 && printf '%s' "$(security find-generic-password -s umzug-updater-key -w 2>/dev/null)" > "$signing_key") &&
   [[ -s "$signing_key" ]] ||
-  fail "Update-Schlüssel fehlt im Schlüsselbund (muster-updater-key), siehe docs/build.md."
-signing_password="$(security find-generic-password -s muster-updater-password -w 2>/dev/null)" ||
-  fail "Passwort des Update-Schlüssels fehlt im Schlüsselbund (muster-updater-password), siehe docs/build.md."
+  fail "Update-Schlüssel fehlt im Schlüsselbund (umzug-updater-key), siehe docs/build.md."
+signing_password="$(security find-generic-password -s umzug-updater-password -w 2>/dev/null)" ||
+  fail "Passwort des Update-Schlüssels fehlt im Schlüsselbund (umzug-updater-password), siehe docs/build.md."
 
 # --- Build ----------------------------------------------------------------
 
@@ -101,12 +101,12 @@ sha="$(shasum -a 256 "$dmg" | cut -d ' ' -f 1)"
 body="$work/body.md"
 
 # The update archive under a name with version, and latest.json for the app.
-update="$work/Muster_${version}_aarch64.app.tar.gz"
+update="$work/Umzug_${version}_aarch64.app.tar.gz"
 cp "$archive" "$update"
 cp "$archive.sig" "$update.sig"
 latest="$work/latest.json"
 VERSION="$version" NOTES="$notes" SIG="$update.sig" \
-  URL="https://github.com/ma6/muster/releases/download/$tag/$(basename "$update")" \
+  URL="https://github.com/ma6/umzug/releases/download/$tag/$(basename "$update")" \
   node -e '
     const fs = require("fs");
     const env = process.env;
@@ -128,14 +128,14 @@ cat >> "$body" <<EOF
 With [Homebrew](https://brew.sh):
 
 \`\`\`sh
-brew install --cask ma6/tap/muster
+brew install --cask ma6/tap/umzug
 \`\`\`
 
-Or download \`Muster_${version}_aarch64.dmg\` below, open it and drag Muster into Applications.
+Or download \`Umzug_${version}_aarch64.dmg\` below, open it and drag Umzug into Applications.
 
-From then on, Muster checks for new versions at launch and installs them when you click **Install** in the sidebar. You can turn the check off under **Settings → Updates**.
+From then on, Umzug checks for new versions at launch and installs them when you click **Install** in the sidebar. You can turn the check off under **Settings → Updates**.
 
-Muster is not notarised by Apple. The Homebrew cask removes the quarantine flag, so Muster opens without asking. With the \`.dmg\`, macOS blocks it the first time: click **Done**, then open **System Settings → Privacy & Security**, scroll down and click **Open Anyway** next to Muster.
+Umzug is not notarised by Apple. The Homebrew cask removes the quarantine flag, so Umzug opens without asking. With the \`.dmg\`, macOS blocks it the first time: click **Done**, then open **System Settings → Privacy & Security**, scroll down and click **Open Anyway** next to Umzug.
 
 SHA-256 of the \`.dmg\`:
 
@@ -143,7 +143,7 @@ SHA-256 of the \`.dmg\`:
 $sha
 \`\`\`
 
-Licences of all included software and models: **Muster → About Muster** or \`THIRD_PARTY_NOTICES.md\`.
+Licences of all included software and models: **Umzug → About Umzug** or \`THIRD_PARTY_NOTICES.md\`.
 EOF
 
 echo
@@ -155,10 +155,10 @@ read -r -p "Release $tag veröffentlichen (Tag, GitHub-Release, Update, Cask)? [
 
 # --- Publish --------------------------------------------------------------
 
-git tag -a "$tag" -m "Muster $version"
+git tag -a "$tag" -m "Umzug $version"
 git push --quiet origin "$tag"
 gh release create "$tag" "$dmg" "$update" "$update.sig" "$latest" \
-  --title "Muster $version" --notes-file "$body" --verify-tag
+  --title "Umzug $version" --notes-file "$body" --verify-tag
 
 check="$work/check"
 mkdir "$check"
@@ -172,4 +172,4 @@ served="$(curl -fsSL "$endpoint" | node -e 'let s="";process.stdin.on("data",d=>
 [[ "$served" == "$version" ]] || echo "Warnung: $endpoint nennt Version ${served:-keine} statt $version. Später noch einmal prüfen." >&2
 
 scripts/update-cask.sh "$version" "$sha"
-echo "Fertig: Muster $version."
+echo "Fertig: Umzug $version."

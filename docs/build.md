@@ -34,9 +34,9 @@ Schlüssel ab (siehe „Updates“). `scripts/release.sh` baut mit Schlüssel.
 
 Ergebnis in `src-tauri/target/release/bundle/`:
 
-- `macos/Muster.app`
-- `dmg/Muster_<version>_aarch64.dmg`
-- mit Schlüssel: `macos/Muster.app.tar.gz` und `.tar.gz.sig` (Update)
+- `macos/Umzug.app`
+- `dmg/Umzug_<version>_aarch64.dmg`
+- mit Schlüssel: `macos/Umzug.app.tar.gz` und `.tar.gz.sig` (Update)
 
 **Im Bundle** (`Contents/`): `MacOS/` die App, `Resources/` mit `LICENSE`
 und `THIRD_PARTY_NOTICES.md`.
@@ -47,7 +47,7 @@ Sidecar-Programm (`bundle.externalBin`) mitkommen, mit Quelle, Version,
 Build-Konfiguration und Lizenztext unter `Resources/licenses/`. Modelle und
 Werkzeuge, die die App nachlädt, mit fester SHA-256 prüfen.
 
-„Über Muster“ (App-Menü) zeigt Icon (`static/app-icon.png`, Kopie von
+„Über Umzug“ (App-Menü) zeigt Icon (`static/app-icon.png`, Kopie von
 `src-tauri/icons/128x128@2x.png`, erzeugt von `scripts/make-icons.sh`),
 Version, Links zu GitHub und martin-gude.com (`src/lib/links.ts`, öffnen im
 Browser) sowie Lizenz und Drittlizenzen aus `Resources/` (Befehl
@@ -55,7 +55,7 @@ Browser) sowie Lizenz und Drittlizenzen aus `Resources/` (Befehl
 
 ## Signatur
 
-Auf Apple Silicon muss jede App signiert sein. Notarisiert ist Muster
+Auf Apple Silicon muss jede App signiert sein. Notarisiert ist Umzug
 nicht (kein bezahltes Apple-Developer-Programm); für Gatekeeper gilt die App
 in jedem Fall als nicht notarisiert, siehe „Erster Start auf einem anderen
 Mac“.
@@ -65,7 +65,7 @@ Mac“.
 - **Releases:** mit einem kostenlosen Zertifikat „Apple Development“.
   `scripts/release.sh` sucht es im Schlüsselbund, setzt
   `APPLE_SIGNING_IDENTITY` und prüft danach, dass die App eine Team-ID hat.
-  Mehrere solche Zertifikate: `MUSTER_SIGNING_IDENTITY="Apple Development:
+  Mehrere solche Zertifikate: `UMZUG_SIGNING_IDENTITY="Apple Development:
   …"` setzen. Läuft es in weniger als 30 Tagen ab, warnt das Skript.
 
 **Warum nicht ad hoc oder selbst ausgestellt:** Sobald die App etwas im
@@ -108,9 +108,9 @@ setzen und in `scripts/release.sh` prüfen, dass das Entitlement da ist.
 Prüfen:
 
 ```sh
-codesign --verify --deep --strict --verbose=2 src-tauri/target/release/bundle/macos/Muster.app
-codesign -d --entitlements - src-tauri/target/release/bundle/macos/Muster.app
-codesign -dv src-tauri/target/release/bundle/macos/Muster.app 2>&1 | grep TeamIdentifier   # Release: gesetzt
+codesign --verify --deep --strict --verbose=2 src-tauri/target/release/bundle/macos/Umzug.app
+codesign -d --entitlements - src-tauri/target/release/bundle/macos/Umzug.app
+codesign -dv src-tauri/target/release/bundle/macos/Umzug.app 2>&1 | grep TeamIdentifier   # Release: gesetzt
 ```
 
 ## Erster Start auf einem anderen Mac
@@ -120,13 +120,13 @@ die App beim ersten Öffnen:
 
 1. Im Hinweis „Fertig“ wählen.
 2. Systemeinstellungen → Datenschutz & Sicherheit, nach unten scrollen,
-   bei Muster „Dennoch öffnen“ wählen und mit dem Passwort bestätigen.
+   bei Umzug „Dennoch öffnen“ wählen und mit dem Passwort bestätigen.
 
 Seit macOS 15 reicht Rechtsklick → Öffnen dafür nicht mehr. Auf dem
 Build-Rechner selbst gibt es kein Quarantäne-Flag; zum Testen setzen:
 
 ```sh
-xattr -w com.apple.quarantine "0081;$(printf %x $(date +%s));Safari;" /Applications/Muster.app
+xattr -w com.apple.quarantine "0081;$(printf %x $(date +%s));Safari;" /Applications/Umzug.app
 ```
 
 ## Ausliefern
@@ -151,31 +151,31 @@ einem Skript und nur nach ausdrücklicher Zustimmung:
    die SHA-256. Erst nach der Rückfrage „veröffentlichen? [j/N]“:
    - Tag `vX.Y.Z` setzen und pushen,
    - Release mit der `.dmg`, dem Update-Archiv
-     `Muster_X.Y.Z_aarch64.app.tar.gz`, seiner `.sig` und `latest.json`;
+     `Umzug_X.Y.Z_aarch64.app.tar.gz`, seiner `.sig` und `latest.json`;
      an die Notes hängt es Installation und SHA-256,
    - die `.dmg` wieder laden und die SHA-256 vergleichen,
    - prüfen, dass `releases/latest/download/latest.json` die neue Version
      nennt (sonst nur eine Warnung),
    - `scripts/update-cask.sh` schreibt den Cask in den Tap und pusht.
-3. Testen: `brew update`, `brew install --cask ma6/tap/muster` (oder
-   `brew upgrade --cask muster`). Muster muss ohne Rückfrage starten.
+3. Testen: `brew update`, `brew install --cask ma6/tap/umzug` (oder
+   `brew upgrade --cask umzug`). Umzug muss ohne Rückfrage starten.
 
 ### Homebrew-Tap
 
-- Repo `ma6/homebrew-tap`, Cask `Casks/muster.rb`. Installiert wird mit
-  `brew install --cask ma6/tap/muster`.
-- Die Vorlage liegt hier in `packaging/homebrew/muster.rb.template`
+- Repo `ma6/homebrew-tap`, Cask `Casks/umzug.rb`. Installiert wird mit
+  `brew install --cask ma6/tap/umzug`.
+- Die Vorlage liegt hier in `packaging/homebrew/umzug.rb.template`
   (`@VERSION@`, `@SHA256@`). Änderungen am Cask nur dort, dann
   `scripts/update-cask.sh X.Y.Z <sha256>` mit der aktuellen Version, um ihn
   neu zu schreiben.
 - Prüfen ohne Push:
   ```sh
   scripts/update-cask.sh --dry-run /tmp/tap X.Y.Z <sha256>
-  brew style /tmp/tap/Casks/muster.rb
+  brew style /tmp/tap/Casks/umzug.rb
   ```
-  Nach einer Release zusätzlich `brew audit --cask --online ma6/tap/muster`.
+  Nach einer Release zusätzlich `brew audit --cask --online ma6/tap/umzug`.
   Seit Homebrew 7 lädt `brew info` oder `brew audit` Casks aus fremden Taps
-  erst nach `brew trust ma6/tap`. `brew install --cask ma6/tap/muster`
+  erst nach `brew trust ma6/tap`. `brew install --cask ma6/tap/umzug`
   vertraut dem Cask selbst, Nutzende brauchen den Schritt nicht.
 - Der Cask entfernt im `postflight` das Quarantäne-Flag
   (`xattr -dr com.apple.quarantine`), sonst müsste man nach jeder
@@ -185,10 +185,10 @@ einem Skript und nur nach ausdrücklicher Zustimmung:
   Hand behält das Flag. In `homebrew/cask` käme so ein Cask nicht, das
   bräuchte ohnehin Notarisierung.
 - `zap` löscht Einstellungen und Daten der App
-  (`~/Library/Application Support/com.martin-gude.muster` und Co.), nie
+  (`~/Library/Application Support/com.martin-gude.umzug` und Co.), nie
   Dateien der Nutzenden.
 
-- `auto_updates true`: Muster aktualisiert sich selbst, `brew upgrade`
+- `auto_updates true`: Umzug aktualisiert sich selbst, `brew upgrade`
   überspringt den Cask (außer mit `--greedy`).
 
 Notarisierung bräuchte das bezahlte Apple-Developer-Programm und ist
@@ -196,9 +196,9 @@ ausdrücklich nicht geplant.
 
 ### Updates
 
-Muster aktualisiert sich selbst (`tauri-plugin-updater`).
+Umzug aktualisiert sich selbst (`tauri-plugin-updater`).
 Die App lädt beim Start
-`https://github.com/ma6/muster/releases/latest/download/latest.json`,
+`https://github.com/ma6/umzug/releases/latest/download/latest.json`,
 vergleicht die Version und installiert auf Klick das Archiv daraus. Das
 Plugin prüft die Signatur mit dem öffentlichen Schlüssel in
 `tauri.conf.json` (`plugins.updater.pubkey`).
@@ -210,15 +210,15 @@ Kommentar). Die erste fragt nach einem Passwort für den Schlüssel, die
 letzte fragt es noch einmal ab, um es im Schlüsselbund abzulegen:
 
 ```sh
-npm run tauri signer generate -- -w ~/.tauri/muster.key
-security add-generic-password -U -a "$USER" -s muster-updater-key -w "$(cat ~/.tauri/muster.key)"
-security add-generic-password -U -a "$USER" -s muster-updater-password -w
+npm run tauri signer generate -- -w ~/.tauri/umzug.key
+security add-generic-password -U -a "$USER" -s umzug-updater-key -w "$(cat ~/.tauri/umzug.key)"
+security add-generic-password -U -a "$USER" -s umzug-updater-password -w
 ```
 
-- Den Inhalt von `~/.tauri/muster.key.pub` in `tauri.conf.json` unter
+- Den Inhalt von `~/.tauri/umzug.key.pub` in `tauri.conf.json` unter
   `plugins.updater.pubkey` eintragen und committen.
 - Schlüsseldatei und Passwort zusätzlich im Passwortmanager sichern, dann
-  `~/.tauri/muster.key` löschen. Der private Schlüssel kommt nie ins Repo.
+  `~/.tauri/umzug.key` löschen. Der private Schlüssel kommt nie ins Repo.
 - `scripts/release.sh` liest beides aus dem Schlüsselbund und gibt es nur
   dem Build: den Schlüssel als Datei in einem temporären Ordner (nur für
   Dich lesbar, nach dem Build gelöscht), deren Pfad in
@@ -232,23 +232,23 @@ security add-generic-password -U -a "$USER" -s muster-updater-password -w
 war). In zwei Releases, damit niemand von Hand neu installieren muss:
 
 1. Neuen Schlüssel erzeugen, noch nicht in den Schlüsselbund:
-   `npm run tauri signer generate -- -w ~/.tauri/muster-2.key`
-2. Den Inhalt von `~/.tauri/muster-2.key.pub` in `tauri.conf.json`
+   `npm run tauri signer generate -- -w ~/.tauri/umzug-2.key`
+2. Den Inhalt von `~/.tauri/umzug-2.key.pub` in `tauri.conf.json`
    eintragen und dieses Release noch mit dem **alten** Schlüssel bauen.
    Installierte Versionen nehmen es an und kennen danach den neuen.
 3. Erst nach der Veröffentlichung den neuen Schlüssel ablegen (überschreibt
    den alten, jede Zeile einzeln):
    ```sh
-   security add-generic-password -U -a "$USER" -s muster-updater-key -w "$(cat ~/.tauri/muster-2.key)"
-   security add-generic-password -U -a "$USER" -s muster-updater-password -w
+   security add-generic-password -U -a "$USER" -s umzug-updater-key -w "$(cat ~/.tauri/umzug-2.key)"
+   security add-generic-password -U -a "$USER" -s umzug-updater-password -w
    ```
    Im Passwortmanager den neuen sichern, den alten löschen, dann
-   `~/.tauri/muster-2.key` löschen. Ab dem nächsten Release ist der alte
+   `~/.tauri/umzug-2.key` löschen. Ab dem nächsten Release ist der alte
    Schlüssel wertlos (bis auf Installationen, die das Übergangs-Release
    ausgelassen haben).
 
 **Schlüssel verloren:** Ohne ihn lässt sich kein Update mehr signieren, das
-installierte Muster nimmt keins mehr an. Dann einen neuen Schlüssel
+installierte Umzug nimmt keins mehr an. Dann einen neuen Schlüssel
 anlegen und eine Version mit dem neuen öffentlichen Schlüssel ausliefern;
 alle müssen sie einmal von Hand installieren.
 

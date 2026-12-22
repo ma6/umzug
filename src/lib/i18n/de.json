@@ -1,13 +1,13 @@
 {
   "app": {
-    "name": "Muster"
+    "name": "Umzug"
   },
   "sidebar": {
     "label": "Seitenleiste"
   },
   "home": {
-    "title": "Willkommen",
-    "empty": "Hier entsteht Muster. Farbschema, Sprache und Updates findest du in den Einstellungen.",
+    "title": "Von einem Cloud-Speicher zum anderen umziehen",
+    "empty": "Bald verbindest du hier deine Konten, z. B. OneDrive und Nextcloud, und kopierst alle Dateien vom einen zum anderen. Deine Quelle bleibt dabei unverändert. Farbschema, Sprache und Updates findest du in den Einstellungen.",
     "openSettings": "Einstellungen …"
   },
   "settings": {
@@ -18,7 +18,7 @@
   },
   "appearance": {
     "title": "Darstellung",
-    "intro": "Wie Muster aussieht. Die Einstellungen gelten für alle Fenster.",
+    "intro": "Wie Umzug aussieht. Die Einstellungen gelten für alle Fenster.",
     "colourScheme": {
       "label": "Farbschema",
       "system": "System",
@@ -35,45 +35,45 @@
     }
   },
   "about": {
-    "title": "Über Muster",
+    "title": "Über Umzug",
     "version": "Version {version}",
-    "tagline": "Kurze Beschreibung der App.",
+    "tagline": "Kopiert alle deine Dateien 1:1 von einem Cloud-Speicher zu einem anderen.",
     "licence": "© 2026 Martin Gude. Veröffentlicht unter der MIT-Lizenz.",
     "showLicense": "Lizenz anzeigen",
     "showNotices": "Drittlizenzen anzeigen",
     "unavailable": "Der Text ließ sich nicht laden. Du findest ihn auch in der App unter Contents/Resources.",
-    "github": "Muster auf GitHub",
+    "github": "Umzug auf GitHub",
     "website": "martin-gude.com",
     "opensInBrowser": "Öffnet sich in deinem Browser"
   },
   "update": {
     "title": "Updates",
-    "intro": "Muster kann neue Versionen selbst laden und installieren. Deine Daten und Einstellungen bleiben dabei erhalten.",
+    "intro": "Umzug kann neue Versionen selbst laden und installieren. Deine Daten und Einstellungen bleiben dabei erhalten.",
     "auto": {
       "label": "Beim Start nach Updates suchen",
-      "hint": "Dafür fragt Muster bei GitHub nach der neuesten Version. Dabei wird nichts über dich gesendet."
+      "hint": "Dafür fragt Umzug bei GitHub nach der neuesten Version. Dabei wird nichts über dich gesendet."
     },
     "current": "Installiert: Version {version}",
     "checkNow": "Jetzt suchen",
     "checking": "Suche nach Updates …",
-    "upToDate": "Muster ist aktuell.",
+    "upToDate": "Umzug ist aktuell.",
     "available": "Version {version} ist verfügbar",
     "install": "Installieren",
     "notes": "Neuerungen",
     "downloading": "Version {version} wird geladen … {percent}",
-    "restarting": "Update installiert. Muster startet neu.",
+    "restarting": "Update installiert. Umzug startet neu.",
     "retry": "Erneut versuchen",
     "busy": {
-      "title": "Muster neu starten?",
+      "title": "Umzug neu starten?",
       "running": "Gerade läuft noch etwas. Beim Neustart bricht es ab, und du musst es später noch einmal starten.",
       "unsaved": "Etwas ist noch nicht gespeichert. Beim Neustart geht es verloren.",
       "confirm": "Trotzdem neu starten",
       "cancel": "Später"
     },
     "error": {
-      "check": "Muster konnte nicht nach Updates suchen. Prüf deine Internetverbindung und versuch es noch einmal.",
-      "readOnly": "Muster läuft direkt aus der .dmg und lässt sich dort nicht ersetzen. Zieh Muster in den Ordner Programme und starte die App von dort.",
-      "permission": "Muster darf sich nicht selbst ersetzen. Lade die neue Version als .dmg von GitHub und installiere sie von Hand.",
+      "check": "Umzug konnte nicht nach Updates suchen. Prüf deine Internetverbindung und versuch es noch einmal.",
+      "readOnly": "Umzug läuft direkt aus der .dmg und lässt sich dort nicht ersetzen. Zieh Umzug in den Ordner Programme und starte die App von dort.",
+      "permission": "Umzug darf sich nicht selbst ersetzen. Lade die neue Version als .dmg von GitHub und installiere sie von Hand.",
       "signature": "Das Update ist nicht richtig signiert und wurde nicht installiert. Lade die neue Version als .dmg von GitHub.",
       "other": "Das Update hat nicht geklappt. Versuch es später noch einmal oder lade die neue Version als .dmg von GitHub."
     }

@@ -1,82 +1,157 @@
-# tauri-mac-template
+# Umzug
 
-Vorlage für Mac-Apps mit Tauri 2, Svelte 5 und Rust: alles, was sich bei
-[Wortlaut](https://github.com/ma6/wortlaut) bewährt hat, ohne dessen
-Fachlogik. Der Platzhaltername der App ist **Muster**; `scripts/init.sh`
-ersetzt ihn.
+![](src-tauri/icons/128x128.png)
 
-## Neues Projekt anlegen
+Umzug copies all your files one to one from one cloud storage provider to
+another: every folder, every file name, every modification date. It is a
+Mac app for people who want to move house in the cloud without learning the
+command line. Under the hood it uses [rclone](https://rclone.org), which
+comes built in.
 
-Diesen Prompt in Claude Code einfügen (Arbeitsordner egal) und die drei
-Angaben oben ausfüllen:
+The main route is **OneDrive → Nextcloud**. It is built and tested first;
+other providers follow.
 
-```text
-Lege ein neues Mac-App-Projekt aus meiner Vorlage ma6/tauri-mac-template an.
+**What Umzug promises:**
 
-Name: <Name der App>
-Slug: <slug, klein mit Bindestrichen; leer = Name klein>
-Beschreibung (englisch, ein Satz): <…>
-Was die App tun soll (und was nicht): <ein paar Sätze>
+- Your source is only read. Umzug never deletes, moves or renames anything
+  there.
+- Nothing in the destination is overwritten or deleted unless you have seen
+  it in the preview and agreed.
+- Every copied file is checked: its size always, and a checksum where both
+  providers offer the same one. At the end you get a report of what was
+  copied, what was skipped and why, and what failed.
+- You can stop at any time and carry on later, even after a crash, a
+  restart or sleep. Files already copied are not copied again.
+- Passwords and sign-in tokens are kept only in your macOS keychain.
 
-Vorgehen:
-1. In /Users/martin/Documents/GitHub ein privates Repo aus der Vorlage anlegen
-   und klonen: gh repo create ma6/<slug> --private --template ma6/tauri-mac-template --clone
-2. Im neuen Ordner scripts/init.sh "<Name>" <slug> "<Beschreibung>" ausführen,
-   dann npm install.
-3. Prüfen wie in docs/einrichtung.md, Abschnitt 2: npm test, npm run check,
-   cargo test und cargo clippy in src-tauri, scripts/check-licenses.sh,
-   scripts/make-notices.sh. Die App einmal mit scripts/dev.sh starten und
-   wieder beenden (über den Pfad target/debug/<slug>, nicht über den Namen).
-4. CLAUDE.md und README.md mit meiner Beschreibung füllen, about.tagline und
-   home.* in de.json/en.json anpassen (Regeln in docs/sprache.md).
-5. Labels prio-a, prio-b, prio-c und später anlegen (Befehle in
-   docs/einrichtung.md, Abschnitt 4) und die Repo-Einstellungen von dort
-   setzen, soweit gh das kann.
-6. Alles als "chore: set up from template" committen und auf main pushen.
-7. Aus "Was die App tun soll" einen ersten Plan unter docs/plaene/ und die
-   ersten Tickets als User Stories mit prio-Labels vorschlagen: erst im
-   Plan-Modus vorlegen, nichts davon bauen.
+**What Umzug does not do:** two-way sync, ongoing background backup,
+deleting files at the source, copying sharing settings and permissions (at
+most it lists them in the report), version history and the source’s bin,
+email, calendars and photo libraries.
 
-Schritt 5 aus docs/einrichtung.md (Zertifikat, Update-Schlüssel) mache ich
-selbst; sag mir am Ende, was davon noch offen ist.
-```
+## Status
 
-## Was drin ist
+Version 0.1.0 is in the works. What comes next is in the
+[issues](https://github.com/ma6/umzug/issues).
 
-- **App-Gerüst:** Hauptfenster mit Seitenleiste auf macOS-Vibrancy und
-  Overlay-Titelleiste, Einstellungsfenster im Stil der Systemeinstellungen
-  (Darstellung, Updates), Fenster „Über“ mit Version, Links, Lizenz und
-  Drittlizenzen, natives Menü auf Deutsch und Englisch.
-- **Hell/dunkel und Sprache:** folgt dem System oder der Wahl, ohne
-  Aufblitzen beim Start (`static/theme-init.js`), Menü in derselben Sprache.
-- **Design-Tokens:** semantische Variablen, macOS-Theme mit
-  Systemakzentfarbe, Kontrast nach WCAG, `prefers-contrast` und
-  `prefers-reduced-motion`.
-- **Texte:** de/en mit Tests (gleiche Schlüssel, Auslassungspunkte, keine
-  Ausrufezeichen), Schreibregeln und Glossar in `docs/sprache.md`.
-- **Selbst-Update:** `tauri-plugin-updater` mit Hinweis in der Seitenleiste,
-  Nachfrage vor dem Neustart, Fehlern nach Ursache, Tests.
-- **Release:** `scripts/release.sh` prüft, baut, signiert mit „Apple
-  Development“, erzeugt `latest.json`, veröffentlicht auf GitHub, prüft den
-  Download und schreibt den Homebrew-Cask. Der Update-Schlüssel bleibt im
-  Schlüsselbund und erscheint nie in Argumenten oder Umgebung.
-- **Lizenzen:** `scripts/check-licenses.sh` (nur MIT-kompatibel),
-  `scripts/make-notices.sh` für `THIRD_PARTY_NOTICES.md` im Bundle.
-- **Arbeitsweise:** `CLAUDE.md` und `docs/workflow.md` (Ticket → Plan-Modus
-  → Freigabe → Umsetzung → Commit/Push), `scripts/dev.sh` startet den
-  Dev-Build als „Muster (dev)“.
+## Requirements
 
-Nach `scripts/init.sh` ersetzt `README.app.md` diese Datei als englische
-README für Nutzende.
+- A Mac with Apple Silicon (M1 or newer)
+- macOS 13 Ventura or newer
 
-## Die Vorlage selbst pflegen
+- An account with each provider you copy from and to
 
-Lernt ein Projekt etwas, das alle betrifft (Skript, Regel, Fallstrick),
-gehört es auch hierher. Ticket und Commit-Format wie in
-[docs/workflow.md](docs/workflow.md). Vor dem Push:
+Windows, Linux and Intel Macs are planned.
+
+### Providers
+
+| Provider | Status |
+|---|---|
+| OneDrive (personal and Business/SharePoint) as source | planned first |
+| Nextcloud as destination | planned first |
+| A folder on your Mac | planned first |
+| Dropbox, WebDAV, Nextcloud as source, OneDrive as destination | planned next |
+| Google Drive | planned next, with your own client ID (see below) |
+| Box, pCloud, S3-compatible storage and more | later, on demand |
+
+**Google Drive:** Umzug is not verified by Google. To use Google Drive, you
+create your own client ID in the Google Cloud Console, as rclone
+recommends; Umzug will guide you step by step. If you don’t want to do
+that, you can’t use Google Drive with Umzug.
+
+**iCloud Drive** has no open interface for other apps. The only way is
+through the iCloud Drive folder on your Mac, used as a folder on your Mac.
+
+## Install
+
+**With [Homebrew](https://brew.sh):**
 
 ```sh
-npm install && npm test && npm run check
-(cd src-tauri && cargo test && cargo clippy --all-targets)
-scripts/check-licenses.sh
+brew install --cask ma6/tap/umzug
 ```
+
+Umzug updates itself (see [Updates](#updates)), so `brew upgrade` leaves
+it alone; `brew upgrade --cask --greedy umzug` updates it through Homebrew
+instead. `brew uninstall --zap --cask umzug` also removes its settings and
+data.
+
+Umzug is not notarised by Apple. So that macOS does not block it after
+every install and update, the cask removes the quarantine flag from
+`Umzug.app`, and Umzug opens without asking. Homebrew shows this note
+when installing.
+
+**Or by hand:**
+
+1. Download `Umzug_<version>_aarch64.dmg` from
+   [Releases](https://github.com/ma6/umzug/releases/latest), or
+   [build it yourself](#build-from-source).
+2. Open the `.dmg` and drag Umzug into your Applications folder.
+
+**First start without Homebrew:** Umzug is not notarised by Apple, so
+macOS blocks it the first time you open it, also after an update. Click
+**Done** in the warning, then open **System Settings → Privacy & Security**,
+scroll down and click **Open Anyway** next to Umzug. Confirm with your
+password.
+
+### Updates
+
+Umzug checks GitHub for a new version at launch. If there is one, a note
+at the bottom of the sidebar says so: **Install** downloads it, checks its
+signature, replaces the app and starts it again. **What’s New** opens the
+release notes.
+
+**Settings → Updates** turns the check at launch off and has **Check Now**.
+Umzug must be in a folder you may write to, such as Applications; if it
+runs straight from the `.dmg`, drag it to Applications first.
+
+## Getting started
+
+<!-- How to use the app, one section per task. Use the English terms from
+     docs/sprache.md and en.json exactly as they appear in the app. -->
+
+## Privacy
+
+- Umzug has no server, no account and no telemetry. Your files go
+  straight from one provider through your Mac to the other.
+- Passwords and sign-in tokens are stored only in your macOS keychain:
+  never in files, logs, reports or command lines. There is no plain-text
+  rclone configuration file.
+- Umzug talks only to the providers you connect and, for updates, to
+  GitHub.
+- At launch, it asks GitHub whether there is a new version
+  (`latest.json` of the newest release). Nothing about you is sent. Turn it
+  off under **Settings → Updates**. Updates are signed; Umzug installs only
+  what its built-in key accepts.
+
+## Good to know
+
+**Which languages?** Umzug is in English and German. It follows your
+system language and light or dark mode, unless you choose otherwise under
+**Settings → Appearance**.
+
+## Build from source
+
+You need the Xcode Command Line Tools, Rust (stable) and Node.js 22 or
+newer. Then:
+
+```sh
+npm install
+scripts/dev.sh                # starts the app as "Umzug (dev)"
+```
+
+`npm run tauri build` creates `Umzug.app` and a `.dmg` in
+`src-tauri/target/release/bundle/`; details in [docs/build.md](docs/build.md)
+(in German). Tests and the code structure are in
+[docs/entwicklung.md](docs/entwicklung.md) (in German).
+
+## Contributing
+
+Please don't, and use it freely anyway: there is no support and pull
+requests are not accepted. Why, and what to know when you fork it, is in
+[CONTRIBUTING.md](CONTRIBUTING.md).
+
+## Licence
+
+[MIT](LICENSE). Licences of all included software:
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md), and in the app under
+**Umzug → About Umzug**.
