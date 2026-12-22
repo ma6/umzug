@@ -100,6 +100,16 @@ fn secrets_stay_in_the_keychain_and_rclones_memory() {
         .to_string();
     assert!(!err.contains(&app_password), "secret in error: {err}");
 
+    // The poll token of a Nextcloud login is registered the same way
+    // (lib.rs, nextcloud_login_start).
+    let poll_token = unique("poll");
+    rclone.redactor().add(&poll_token);
+    let err = rclone
+        .call("operations/list", json!({"fs": format!("{}:", nextcloud.id), "remote": poll_token}))
+        .unwrap_err()
+        .to_string();
+    assert!(!err.contains(&poll_token), "poll token in error: {err}");
+
     // rclone renews the token in its memory (simulated); it goes back to
     // the keychain.
     let _ = rclone.call("config/update", json!({"name": onedrive.id, "parameters": {"token": token(&renewed)}, "opt": {"nonInteractive": true}}));
@@ -115,7 +125,7 @@ fn secrets_stay_in_the_keychain_and_rclones_memory() {
     let log = rclone.log_tail(200);
     assert!(log.contains("***"), "the failing call should have been logged, masked: {log}");
 
-    for secret in [&app_password, &access, &refresh, &renewed, &obscured] {
+    for secret in [&app_password, &access, &refresh, &renewed, &obscured, &poll_token] {
         assert!(!args.contains(secret.as_str()), "secret in rclone's arguments");
         assert!(!env.contains(secret.as_str()), "secret in rclone's environment");
         assert!(!log.contains(secret.as_str()), "secret in rclone's output: {log}");

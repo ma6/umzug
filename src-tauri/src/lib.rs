@@ -205,7 +205,7 @@ async fn rclone_version(state: State<'_, RcloneState>) -> Result<String, String>
 
 /// A place (account or folder on the Mac) as the interface sees it: no
 /// secrets, no rclone options.
-#[derive(serde::Serialize)]
+#[derive(Clone, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 struct Place {
     id: String,
@@ -215,13 +215,23 @@ struct Place {
     path: Option<String>,
     /// False if the folder is gone (moved, renamed, drive not attached).
     available: bool,
+    /// The server, for a cloud account.
+    host: Option<String>,
+    /// A known provider whose limits cannot be changed (`nextcloud::provider`).
+    provider: Option<&'static str>,
 }
 
 impl From<accounts::Account> for Place {
     fn from(account: accounts::Account) -> Place {
         let path = account.params.get("path").filter(|_| account.kind == accounts::Kind::Local).cloned();
         let available = path.as_deref().is_none_or(|p| std::path::Path::new(p).is_dir());
-        Place { id: account.id, kind: account.kind, label: account.label, path, available }
+        let host = account
+            .params
+            .get("url")
+            .and_then(|u| url::Url::parse(u).ok())
+            .and_then(|u| u.host_str().map(str::to_owned));
+        let provider = host.as_deref().and_then(nextcloud::provider);
+        Place { id: account.id, kind: account.kind, label: account.label, path, available, host, provider }
     }
 }
 
@@ -269,6 +279,110 @@ async fn account_remove(
     blocking(move || accounts.remove(rclone.as_deref(), &id).map_err(place_error)).await
 }
 
+/// The login running in the browser, if any: its page (to open again) and
+/// the flag that cancels it. The poll token stays in the login thread.
+#[derive(Default)]
+struct NextcloudLogin(Mutex<Option<(String, Arc<std::sync::atomic::AtomicBool>)>>);
+
+/// Sent as `nextcloud://login` when a login ends.
+#[derive(Clone, serde::Serialize)]
+#[serde(tag = "state", rename_all = "camelCase")]
+enum LoginEnd {
+    Done { place: Place },
+    Failed { error: String },
+}
+
+const LOGIN_EVENT: &str = "nextcloud://login";
+
+fn nc_error(error: nextcloud::NcError) -> String {
+    serde_json::to_value(error).ok().and_then(|v| v.as_str().map(str::to_owned)).unwrap_or_else(|| "failed".into())
+}
+
+/// Normalises the address and checks that a Nextcloud answers there.
+/// `encrypted: false` means http in the home network: the interface warns
+/// before it starts the login.
+#[tauri::command]
+async fn nextcloud_check(address: String) -> Result<nextcloud::Address, String> {
+    blocking(move || {
+        let address = nextcloud::normalize(&address).map_err(nc_error)?;
+        nextcloud::probe(&address).map_err(nc_error)?;
+        Ok(address)
+    })
+    .await
+}
+
+/// Starts Login Flow v2: opens the Nextcloud's login page in the browser
+/// and waits in the background until the person has allowed access. The
+/// end comes as a `nextcloud://login` event.
+#[tauri::command]
+async fn nextcloud_login_start(app: AppHandle, address: String) -> Result<(), String> {
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use tauri::Emitter;
+    use tauri_plugin_opener::OpenerExt;
+    let accounts = accounts_of(&app.state::<AccountsState>())?;
+    let rclone = app.state::<RcloneState>().get().ok();
+    let login = blocking(move || {
+        let address = nextcloud::normalize(&address).map_err(nc_error)?;
+        nextcloud::start(&address).map_err(nc_error)
+    })
+    .await?;
+    if let Some(rclone) = &rclone {
+        rclone.redactor().add(login.token.expose());
+    }
+    let cancel = Arc::new(AtomicBool::new(false));
+    let previous = app.state::<NextcloudLogin>().0.lock().expect("login lock").replace((login.page.clone(), Arc::clone(&cancel)));
+    if let Some((_, flag)) = previous {
+        flag.store(true, Ordering::Relaxed);
+    }
+    app.opener().open_url(&login.page, None::<&str>).map_err(|_| "failed".to_owned())?;
+
+    let handle = app.clone();
+    std::thread::spawn(move || {
+        let end = nextcloud::poll(&login, &cancel, nextcloud::LOGIN_DEADLINE, nextcloud::POLL_INTERVAL)
+            .and_then(|credentials| {
+                if let Some(rclone) = &rclone {
+                    rclone.redactor().add(credentials.app_password.expose());
+                }
+                nextcloud::describe(&credentials).map(|info| (info, credentials))
+            })
+            .map_err(nc_error)
+            .and_then(|(info, credentials)| {
+                accounts.add_nextcloud(&info, &credentials.app_password, rclone.as_deref()).map_err(place_error)
+            });
+        {
+            let state = handle.state::<NextcloudLogin>();
+            let mut current = state.0.lock().expect("login lock");
+            if current.as_ref().is_some_and(|(_, flag)| Arc::ptr_eq(flag, &cancel)) {
+                *current = None;
+            }
+        }
+        let payload = match end {
+            Ok(account) => LoginEnd::Done { place: Place::from(account) },
+            Err(error) if error == "cancelled" => return,
+            Err(error) => LoginEnd::Failed { error },
+        };
+        let _ = handle.emit(LOGIN_EVENT, payload);
+    });
+    Ok(())
+}
+
+/// Opens the running login's page in the browser again.
+#[tauri::command]
+fn nextcloud_login_reopen(app: AppHandle) -> Result<(), String> {
+    use tauri_plugin_opener::OpenerExt;
+    let page = app.state::<NextcloudLogin>().0.lock().expect("login lock").as_ref().map(|(page, _)| page.clone());
+    let page = page.ok_or_else(|| "expired".to_owned())?;
+    app.opener().open_url(&page, None::<&str>).map_err(|_| "failed".to_owned())
+}
+
+/// Stops waiting for the running login.
+#[tauri::command]
+fn nextcloud_login_cancel(state: State<'_, NextcloudLogin>) {
+    if let Some((_, flag)) = state.0.lock().expect("login lock").take() {
+        flag.store(true, std::sync::atomic::Ordering::Relaxed);
+    }
+}
+
 /// Runs file, process or keychain work on the blocking pool, so the main
 /// thread keeps drawing the window. A command without `async` runs on the
 /// main thread; see docs/entwicklung.md, "Befehle und Hauptthread". With
@@ -309,6 +423,7 @@ pub fn run() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
         .manage(RcloneState(Mutex::new(RcloneStatus::Starting)))
+        .manage(NextcloudLogin::default())
         .setup(|app| {
             app.manage(load_accounts(app.handle()));
             start_rclone(app.handle());
@@ -348,7 +463,11 @@ pub fn run() {
             rclone_version,
             accounts_list,
             account_add_folder,
-            account_remove
+            account_remove,
+            nextcloud_check,
+            nextcloud_login_start,
+            nextcloud_login_reopen,
+            nextcloud_login_cancel
         ])
         .build(tauri::generate_context!())
         .expect("error while building tauri application")

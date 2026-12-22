@@ -96,7 +96,7 @@ Das ist so gewollt.
 ## Ende-zu-Ende-Tests
 
 ```sh
-scripts/test-e2e.sh          # richtet die Test-Nextcloud ein, falls nötig
+scripts/test-e2e.sh          # richtet die Test-Nextcloud ein (--zwei --grenzen), falls nötig
 ```
 
 Das Skript startet alle Rust-Tests mit `#[ignore]`. Ein normales
@@ -113,6 +113,14 @@ die Allowlist:
   ankommen.
 - **Upload-Grenze:** Über `grenzen` scheitert eine 2-MB-Datei mit 413.
 - **Volles Konto:** Bei `soeren` scheitert eine 60-MB-Datei am Kontingent.
+- **Nextcloud verbinden:** Adresse prüfen und Login Flow v2 starten (die
+  Anmeldung im Browser lässt sich nicht automatisieren). Dann folgen Konto
+  und Regeln mit dem App-Passwort aus dem Test-Schlüsselbund: `nc-a`
+  meldet Windows-taugliche Namen, `nc-b` nicht. Das angelegte Konto
+  kopiert eine Datei.
+
+`tests/e2e_local.rs` (Ordner → Ordner) braucht keinen Server und läuft bei
+jedem `cargo test`.
 
 Jeder Test legt im Ziel einen eigenen Ordner an. Er löscht ihn am Ende über
 WebDAV, an rclone vorbei (rclone darf nicht löschen). Auch seine

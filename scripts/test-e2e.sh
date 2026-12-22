@@ -10,8 +10,8 @@ docker info >/dev/null 2>&1 || { echo "test-e2e.sh: Docker läuft nicht (z. B. '
 up() { curl -fsS "http://127.0.0.1:$1/status.php" 2>/dev/null | grep -q '"installed":true'; }
 has() { security find-generic-password -s com.martin-gude.umzug.test -a "$1" >/dev/null 2>&1; }
 
-if ! up 8081 || ! up 8083 || ! has nextcloud-a-lucja || ! has nextcloud-a-soeren; then
-  "$root/test/nextcloud/setup.sh" --grenzen
+if ! up 8081 || ! up 8082 || ! up 8083 || ! has nextcloud-a-lucja || ! has nextcloud-a-soeren || ! has nextcloud-b-lucja; then
+  "$root/test/nextcloud/setup.sh" --zwei --grenzen
 fi
 
 "$root/scripts/build-rclone.sh"

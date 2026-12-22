@@ -216,6 +216,36 @@ impl Accounts {
         Ok(account)
     }
 
+    /// Adds the Nextcloud account a login handed over, with its app
+    /// password in the keychain. If the same account on the same server is
+    /// there already, only its password is replaced (a renewed login); the
+    /// running rclone forgets the old one and gets the new one at the next
+    /// activation.
+    pub fn add_nextcloud(
+        &self,
+        info: &crate::nextcloud::Info,
+        app_password: &Secret,
+        rclone: Option<&Rclone>,
+    ) -> Result<Account, AccountError> {
+        let url = info.webdav();
+        let secrets = Secrets::from([("pass".to_owned(), app_password.clone())]);
+        let existing = self.list().into_iter().find(|a| a.kind == Kind::Nextcloud && a.params.get("url") == Some(&url));
+        if let Some(account) = existing {
+            self.store.set(&account.id, &secrets)?;
+            if self.active.lock().expect("active lock").remove(&account.id)
+                && let Some(rclone) = rclone
+            {
+                rclone.call("config/delete", json!({ "name": account.id }))?;
+            }
+            return Ok(account);
+        }
+        let label = format!("Nextcloud ({} · {})", info.display_name, info.server.host);
+        let params = BTreeMap::from([("url".to_owned(), url), ("user".to_owned(), info.login_name.clone())]);
+        let account = Account::new(Kind::Nextcloud, label, params);
+        self.add(account.clone(), secrets)?;
+        Ok(account)
+    }
+
     /// rclone's fs string for `sub` (a relative path, may be empty) in
     /// account `id`: below the folder for a folder on the Mac, below the
     /// account's root otherwise.
@@ -483,6 +513,34 @@ mod tests {
         assert_eq!(accounts.fs(&cloud.id, "Umzug").unwrap(), format!("{}:Umzug", cloud.id));
         assert!(matches!(accounts.fs("umzug_fehlt", ""), Err(AccountError::NotFound(_))));
         std::fs::remove_dir_all(&base).unwrap();
+    }
+
+    #[test]
+    fn a_second_login_to_the_same_nextcloud_only_renews_the_password() {
+        let store = Arc::new(MemoryStore::default());
+        let accounts = Accounts::load(temp_file("nextcloud"), store.clone()).unwrap();
+        let info = crate::nextcloud::Info {
+            server: crate::nextcloud::normalize("cloud.example.org/nextcloud").unwrap(),
+            user_id: "soeren".into(),
+            login_name: "soeren@example.org".into(),
+            display_name: "Søren Kühn".into(),
+            version: "32.0.15".into(),
+            quota_free: None,
+            quota_total: None,
+            forbidden: Default::default(),
+            provider: None,
+        };
+        let first = accounts.add_nextcloud(&info, &Secret::new("GEHEIM-1"), None).unwrap();
+        assert_eq!(first.label, "Nextcloud (Søren Kühn · cloud.example.org)");
+        assert_eq!(first.params["url"], "https://cloud.example.org/nextcloud/remote.php/dav/files/soeren");
+        assert_eq!(first.params["user"], "soeren@example.org");
+        assert!(!first.params.contains_key("pass"));
+
+        let again = accounts.add_nextcloud(&info, &Secret::new("GEHEIM-2"), None).unwrap();
+        assert_eq!(again.id, first.id);
+        assert_eq!(accounts.list().len(), 1);
+        assert_eq!(store.get(&first.id).unwrap().unwrap()["pass"].expose(), "GEHEIM-2");
+        let _ = std::fs::remove_dir_all(temp_file("nextcloud").parent().unwrap());
     }
 
     #[test]

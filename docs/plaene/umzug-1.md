@@ -263,6 +263,10 @@ Befunde aus #4 (Nextcloud 32, rclone 1.76), wichtig für #9 und #11:
   NOTICE). Die Vorschau muss sie zeigen.
 - **Grenzen:** Kontingent voll ergibt 507, die Upload-Grenze eines Proxys
   413. Beides scheitert je Datei.
+- **Sperren (#6):** Legen zwei Uploads gleichzeitig denselben Ordner an,
+  antwortet Nextcloud manchmal mit 423 Locked. Nach einem 413 am Proxy kann
+  der Ordner eine Weile gesperrt bleiben. #11 braucht Wiederholungen mit
+  Pause.
 
 ## Tickets
 
