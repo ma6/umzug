@@ -7,13 +7,19 @@ Umzug kopiert alle Dateien eines Cloud-Speichers vollständig und 1:1 zu
 einem anderen: Ordnerstruktur, Dateinamen, Änderungsdatum. Die App ist eine
 verständliche Oberfläche für Mac-Nutzende über rclone (mitgeliefert als
 signierter Tauri-Sidecar, gesteuert über die Remote-Control-API `rclone rcd`).
-**Hauptweg ist OneDrive → Nextcloud**: Er wird zuerst vollständig gebaut,
-getestet und dokumentiert; die Architektur bleibt offen für beliebige Paare.
+Umzug ist für **private Konten** gedacht, und zwar für Menschen ohne
+technisches Wissen, die den Umzug allein schaffen sollen: Texte und Abläufe
+danach ausrichten (geführt, ohne Fachbegriffe, bei jedem Problem steht, was
+zu tun ist). Kern sind OneDrive (privat) und Nextcloud (eigener Server oder
+Anbieter). **Hauptweg ist OneDrive → Nextcloud**: Er wird zuerst vollständig
+gebaut, getestet und dokumentiert. Danach Nextcloud → Nextcloud und
+Nextcloud → OneDrive. Die Architektur bleibt offen für weitere Paare.
 
 Nicht Teil der App: Zwei-Wege-Sync, Backup im Hintergrund, Löschen in der
 Quelle, Freigaben und Berechtigungen übertragen (höchstens als Liste im
 Bericht), Versionen und Papierkorb der Quelle, E-Mail, Kalender,
-Fotos-Mediatheken, eine allgemeine rclone-Oberfläche mit allen Optionen.
+Fotos-Mediatheken, OneDrive Business und SharePoint, eine allgemeine
+rclone-Oberfläche mit allen Optionen.
 
 ## Grundprinzip (verbindlich, wichtiger als jede Funktion)
 

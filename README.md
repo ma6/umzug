@@ -8,8 +8,10 @@ Mac app for people who want to move house in the cloud without learning the
 command line. Under the hood it uses [rclone](https://rclone.org), which
 comes built in.
 
-The main route is **OneDrive → Nextcloud**. It is built and tested first;
-other providers follow.
+It is made for personal accounts, and for people who want to move their
+files on their own, step by step. The main route is
+**OneDrive → Nextcloud**; Nextcloud → Nextcloud and Nextcloud → OneDrive
+follow.
 
 **What Umzug promises:**
 
@@ -45,19 +47,14 @@ Windows, Linux and Intel Macs are planned.
 
 ### Providers
 
-| Provider | Status |
-|---|---|
-| OneDrive (personal and Business/SharePoint) as source | planned first |
-| Nextcloud as destination | planned first |
-| A folder on your Mac | planned first |
-| Dropbox, WebDAV, Nextcloud as source, OneDrive as destination | planned next |
-| Google Drive | planned next, with your own client ID (see below) |
-| Box, pCloud, S3-compatible storage and more | later, on demand |
+| Provider | As source | As destination |
+|---|---|---|
+| OneDrive (personal Microsoft account) | planned first | planned next |
+| Nextcloud (your own server or a provider) | planned next | planned first |
+| A folder on your Mac | planned first | planned first |
 
-**Google Drive:** Umzug is not verified by Google. To use Google Drive, you
-create your own client ID in the Google Cloud Console, as rclone
-recommends; Umzug will guide you step by step. If you don’t want to do
-that, you can’t use Google Drive with Umzug.
+OneDrive for work or school (Business, SharePoint) is not supported. Other
+providers are not planned.
 
 **iCloud Drive** has no open interface for other apps. The only way is
 through the iCloud Drive folder on your Mac, used as a folder on your Mac.

@@ -3,9 +3,16 @@
 ## Ziel
 
 Umzug kopiert alle Dateien eines Cloud-Speichers vollständig und 1:1 zu
-einem anderen, als Mac-Oberfläche über rclone. Der erste Ausbau macht den
-Hauptweg **OneDrive → Nextcloud** vollständig: gebaut, gegen Testkonten
-getestet, dokumentiert. Das Grundprinzip in [`CLAUDE.md`](../../CLAUDE.md)
+einem anderen, als Mac-Oberfläche über rclone. Gedacht ist es für private
+Konten und für Menschen ohne technisches Wissen, die den Umzug allein
+schaffen sollen. Kern sind OneDrive (privat) und Nextcloud (eigener Server
+oder Anbieter), auf einem Mac mit Apple Silicon und macOS 13 oder neuer.
+
+Der erste Ausbau macht den Hauptweg **OneDrive → Nextcloud** vollständig:
+gebaut, gegen Testkonten getestet, dokumentiert und als erste Version
+ausgeliefert. Direkt danach kommen **Nextcloud → Nextcloud** und
+**Nextcloud → OneDrive**. OneDrive Business, SharePoint und weitere
+Anbieter sind nicht geplant. Das Grundprinzip in [`CLAUDE.md`](../../CLAUDE.md)
 gilt für jede Entscheidung hier.
 
 ## Architektur (kurz)
@@ -81,36 +88,34 @@ Svelte-UI ──invoke──▶ Rust-Kern (Tauri) ──HTTP über Unix-Socket�
   Go-Module“ an (Lizenztexte aus `go-licenses save`); Fingerabdruck nimmt
   `rclone/go.sum` mit auf.
 
-### Prüfung OneDrive → Nextcloud (keine gemeinsame Prüfsumme)
+### Prüfung je Richtung
 
-- Wählbar, drei Stufen:
-  1. *Schnell*: Größe + Änderungsdatum (rclone-Standard).
-  2. *Gründlich (empfohlen für den Umzug)*: zusätzlich nach dem Kopieren
-     `operations/hashsum` mit `hashType=quickxor, download=true` **auf dem
-     Ziel**: Nextcloud-Dateien werden einmal geladen, QuickXorHash lokal
-     berechnet und mit dem von OneDrive gemeldeten Wert verglichen. Halber
-     Datenverkehr im Vergleich zu `check --download` (das beide Seiten lädt).
-  3. *Byte für Byte*: `check --download`, nur für Misstrauische.
-- Empfehlung in der App: „Gründlich“; „Schnell“ für den zweiten Lauf.
+Drei Stufen, wählbar, mit Empfehlung in der App:
 
-### OneDrive Business und Anmeldung
+1. *Schnell*: Größe und Änderungsdatum (rclone-Standard). Empfohlen für den
+   zweiten Lauf.
+2. *Gründlich* (empfohlen für den ersten Lauf): zusätzlich eine Prüfsumme
+   je Datei, wie in der Tabelle.
+3. *Byte für Byte*: `check --download`, lädt beide Seiten. Nur für
+   Misstrauische.
 
+| Richtung | Gründlich heißt |
+|---|---|
+| OneDrive → Nextcloud | keine gemeinsame Prüfsumme: `operations/hashsum` mit `hashType=quickxor, download=true` **auf dem Ziel**, verglichen mit dem QuickXorHash, den OneDrive meldet. Halber Datenverkehr im Vergleich zu `check --download` |
+| Nextcloud → Nextcloud | SHA1 oder MD5, wenn beide Seiten sie für die Datei kennen (Nextcloud hat sie nicht immer); sonst Prüfsumme durch Laden des Ziels, verglichen mit der Quelle |
+| Nextcloud → OneDrive | QuickXorHash der Quelle durch Laden aus Nextcloud, verglichen mit dem Wert, den OneDrive nach dem Upload speichert |
+
+### OneDrive anmelden
+
+- Nur private Microsoft-Konten. Wer sich mit einem Firmenkonto anmeldet,
+  bekommt einen verständlichen Hinweis, dass das nicht unterstützt wird.
 - **Eigene App-Registrierung „Umzug“** bei Microsoft (öffentlicher Client,
   PKCE, Loopback-Redirect), nicht die Client-ID von rclone. Gründe: eigene
-  Scopes, eigener Name im Zustimmungsdialog, kein geteiltes Kontingent.
-- Quelle bekommt nur Lese-Scopes (`Files.Read.All offline_access`,
-  `Sites.Read.All` nur wenn SharePoint gewählt): Das Grundprinzip „Quelle
-  nur lesen“ wird damit auch vom Token erzwungen. Ziel-OneDrive (prio-b)
-  bekommt Schreib-Scopes getrennt.
-- Viele Firmen verbieten Nutzerzustimmung für Fremd-Apps: Fehler
-  `AADSTS65001`, `AADSTS90094` (Admin-Zustimmung nötig) und unverifizierter
-  Herausgeber werden erkannt und als eigene Seite erklärt, mit einem
-  kopierbaren Text für die IT (App-Name, Client-ID, benötigte Rechte, Link
-  zur Admin-Zustimmung). Publisher-Verifizierung (braucht MPN-ID) ist eine
-  offene Frage.
-- Nach der Anmeldung: Laufwerke über Graph (`/me/drives`, SharePoint-Suche
-  `/sites?search=`), Auswahl in der UI, `drive_id`/`drive_type` in die
-  rclone-Config.
+  Rechte, eigener Name im Zustimmungsdialog, kein geteiltes Kontingent.
+- Getrennte Rechte je Rolle: Als Quelle nur `Files.Read.All
+  offline_access`, damit „Quelle nur lesen“ auch vom Token erzwungen wird.
+  Als Ziel (#23) eine eigene Zustimmung zu `Files.ReadWrite.All`, als
+  eigener Token im Schlüsselbund.
 
 ### OneDrive-Inhalte, die keine Dateien sind
 
@@ -131,16 +136,27 @@ Svelte-UI ──invoke──▶ Rust-Kern (Tauri) ──HTTP über Unix-Socket�
   Schlüsselbund. rclone-Config: `webdav`, `vendor=nextcloud`.
 - Vorab-Prüfung über `ocs/v2.php/cloud/capabilities` und PROPFIND:
   Version, Chunking verfügbar, `forbidden_filenames`/-Zeichen (NC 30+),
-  Kontingent (`quota-available-bytes`). Ein Test-Upload von 2 Chunks in
-  einen versteckten Ordner `.umzug-probe` erkennt Proxy-Limits und Timeouts
-  vorab. Nur mit Zustimmung in der Vorschau; weil Löschen tabu ist, bleibt
-  die Probe-Datei liegen und steht im Bericht (siehe offene Fragen).
+  Kontingent (`quota-available-bytes`).
 - Chunking von rclone (`nextcloud_chunk_size`, Standard 10 MiB) bleibt an;
   Änderungsdatum erhält rclone über `X-OC-Mtime`.
-- Was am Server zu stellen ist, kommt in die README (Proxy
+- **Eigener Server:** Was einzustellen ist, steht in der README (Proxy
   `client_max_body_size` ≥ Chunk-Größe, PHP-Timeouts, Dateisystem mit
-  255-Byte-Namen): die App erkennt es vorab soweit möglich und sagt es
-  konkret.
+  255-Byte-Namen).
+- **Anbieter** (z. B. Hetzner Storage Share, IONOS, Magenta): Dort lässt
+  sich nichts einstellen. Die App erkennt bekannte Grenzen (Upload-Größe,
+  Zeitlimits) und erklärt konkret, was das für den Umzug heißt. Ein
+  Test-Upload von 2 Chunks in einen versteckten Ordner `.umzug-probe` würde
+  unbekannte Grenzen vorab zeigen; nur mit Zustimmung in der Vorschau, und
+  weil Löschen tabu ist, bliebe die Datei liegen (siehe offene Fragen).
+
+### Nextcloud als Quelle (#29)
+
+- Das App-Passwort aus dem Login Flow hat volle Rechte; Nextcloud kennt
+  keine Nur-Lese-App-Passwörter. „Quelle nur lesen“ sichert hier allein die
+  Allowlist im Rust-Kern, nicht das Token. Deshalb gilt für die Allowlist:
+  Test für jede Richtung, und die Quelle wird nie als `dstFs` übergeben.
+- Zwei Nextcloud-Konten (auch auf demselben Server) gleichzeitig als
+  Quelle und Ziel.
 
 ### Namen, Konflikte, Grenzen
 
@@ -184,8 +200,9 @@ Svelte-UI ──invoke──▶ Rust-Kern (Tauri) ──HTTP über Unix-Socket�
 - `test/nextcloud/compose.yml`: offizielles Nextcloud-Image + SQLite, Skript
   legt Nutzende, Kontingent, verbotene Namen an; zweite Variante mit nginx
   davor und kleinem `client_max_body_size` für Limit-Tests.
-- OneDrive: ein eigenes Microsoft-Testkonto (privat) und, falls erreichbar,
-  ein Microsoft-365-Entwickler-Tenant für Business/SharePoint. Ein Skript
+- `test/nextcloud/compose.yml` startet bei Bedarf zwei Instanzen, für
+  Nextcloud → Nextcloud.
+- OneDrive: ein eigenes, privates Microsoft-Testkonto. Ein Skript
   befüllt es mit Testdaten (Umlaute, verbotene Zeichen, lange Pfade, große
   Datei); OneNote-Notizbuch und Tresor einmal von Hand.
 - Lokale Fixtures (`test/fixtures/`) erzeugen tückische Namen und Größen;
@@ -197,10 +214,11 @@ Svelte-UI ──invoke──▶ Rust-Kern (Tauri) ──HTTP über Unix-Socket�
 
 ## Tickets
 
-Die User Stories und Akzeptanzkriterien stehen in den Issues. Innerhalb von
-prio-a ist die Reihenfolge der Tabelle die Bau-Reihenfolge: erst das
-Fundament (#1 bis #4), dann der lokale Ordner als erster Ende-zu-Ende-Weg,
-dann die Anbieter, dann Vorschau, Kopieren, Prüfen, Fortsetzen, Bericht.
+Die User Stories und Akzeptanzkriterien stehen in den Issues. Die
+Reihenfolge der Tabellen ist die Bau-Reihenfolge: erst das Fundament (#1
+bis #4), dann der lokale Ordner als erster Ende-zu-Ende-Weg, dann die
+Anbieter, dann Vorschau, Kopieren, Prüfen, Fortsetzen, Bericht, der
+geführte Ablauf und die erste Version. Danach die anderen Richtungen.
 
 ### prio-a
 
@@ -212,7 +230,7 @@ dann die Anbieter, dann Vorschau, Kopieren, Prüfen, Fortsetzen, Bericht.
 | [#4](https://github.com/ma6/umzug/issues/4) | Testumgebung: Testkonten, Test-Nextcloud, lokale Fixtures |
 | [#5](https://github.com/ma6/umzug/issues/5) | Ordner auf deinem Mac als Quelle oder Ziel |
 | [#6](https://github.com/ma6/umzug/issues/6) | Nextcloud verbinden über Login Flow v2 |
-| [#7](https://github.com/ma6/umzug/issues/7) | OneDrive verbinden, privat und Business |
+| [#7](https://github.com/ma6/umzug/issues/7) | OneDrive verbinden |
 | [#8](https://github.com/ma6/umzug/issues/8) | Quelle und Ziel wählen |
 | [#9](https://github.com/ma6/umzug/issues/9) | Vorschau: Umfang, Platz und Probleme |
 | [#10](https://github.com/ma6/umzug/issues/10) | Vorschau: OneDrive-Sonderfälle |
@@ -220,38 +238,38 @@ dann die Anbieter, dann Vorschau, Kopieren, Prüfen, Fortsetzen, Bericht.
 | [#12](https://github.com/ma6/umzug/issues/12) | Jede kopierte Datei prüfen |
 | [#13](https://github.com/ma6/umzug/issues/13) | Fortsetzen nach Abbruch, Absturz, Neustart oder Ruhezustand |
 | [#14](https://github.com/ma6/umzug/issues/14) | Bericht in der App, als Markdown und CSV |
+| [#27](https://github.com/ma6/umzug/issues/27) | Geführter Ablauf für Menschen ohne Technikwissen |
 | [#15](https://github.com/ma6/umzug/issues/15) | Hauptweg OneDrive → Nextcloud fertig und dokumentiert |
+| [#28](https://github.com/ma6/umzug/issues/28) | Erste Version veröffentlichen |
 
 ### prio-b
 
 | Ticket | Titel |
 |---|---|
+| [#29](https://github.com/ma6/umzug/issues/29) | Nextcloud → Nextcloud: Nextcloud als Quelle |
+| [#23](https://github.com/ma6/umzug/issues/23) | Nextcloud → OneDrive: OneDrive als Ziel |
 | [#16](https://github.com/ma6/umzug/issues/16) | Zweiter Lauf nur mit Änderungen |
 | [#17](https://github.com/ma6/umzug/issues/17) | Ordner ausschließen |
 | [#18](https://github.com/ma6/umzug/issues/18) | Bandbreite begrenzen |
+
+### später
+
+Zurückgestellt, weil Umzug für private Konten mit OneDrive und Nextcloud
+gedacht ist. Die Tickets bleiben offen, damit die Ideen nicht verloren gehen.
+
+| Ticket | Titel |
+|---|---|
 | [#19](https://github.com/ma6/umzug/issues/19) | Dropbox verbinden |
 | [#20](https://github.com/ma6/umzug/issues/20) | Google Drive mit geführter eigener Client-ID |
 | [#21](https://github.com/ma6/umzug/issues/21) | Google-Dokumente umwandeln |
 | [#22](https://github.com/ma6/umzug/issues/22) | WebDAV allgemein verbinden |
-| [#23](https://github.com/ma6/umzug/issues/23) | Andere Richtung: Nextcloud als Quelle, OneDrive als Ziel |
-
-### prio-c
-
-| Ticket | Titel |
-|---|---|
 | [#24](https://github.com/ma6/umzug/issues/24) | Weitere rclone-Anbieter auf Nachfrage |
 | [#25](https://github.com/ma6/umzug/issues/25) | Freigaben als Liste im Bericht |
 
 ## Offene Fragen
 
-1. **Microsoft-App-Registrierung**: Legst du sie unter deinem
-   Microsoft-Konto an (kostenlos), und willst du die
-   Publisher-Verifizierung versuchen (braucht eine MPN-ID)? Ohne sie
-   blocken manche Firmen die App, bis die IT zustimmt.
-2. **Probe-Upload in Nextcloud**: Darf die Vorschau mit deiner Zustimmung
-   eine kleine Datei `.umzug-probe` im Ziel anlegen, die liegen bleibt
-   (Löschen ist tabu), oder nur aus Fähigkeiten und Fehlern beim ersten
-   großen Upload lernen?
-3. **Microsoft-365-Entwickler-Tenant**: Hast du Zugang zu einem
-   Business-Testtenant? Sonst lässt sich Business nur mit einem echten
-   Firmen-Konto prüfen, und das widerspricht der Testregel.
+1. **Probedatei in Nextcloud** (bis #9 zu entscheiden): Darf die Vorschau
+   nach Zustimmung eine kleine Datei `.umzug-probe` im Ziel anlegen, um
+   Upload-Grenzen des Anbieters früh zu erkennen? Weil Löschen tabu ist,
+   bliebe sie dort liegen. Sonst lernt die App die Grenzen erst aus Fehlern
+   beim ersten großen Upload.
