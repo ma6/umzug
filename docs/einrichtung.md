@@ -40,7 +40,7 @@ Dann committen (`chore: set up from template`) und pushen.
 - [x] `README.md`: Beschreibung, Requirements, Privacy an die App anpassen
 - [x] Texte in `src/lib/i18n/de.json` und `en.json`: `about.tagline`,
       `home.*`; Glossar in `docs/sprache.md` erweitern
-- [ ] Icon: `src-tauri/icons/source/<slug>.svg` (mit macOS-Rand) und
+- [x] Icon: `src-tauri/icons/source/<slug>.svg` (mit macOS-Rand) und
       `<slug>-full.svg` (randlos) gestalten, dann `scripts/make-icons.sh`
 - [x] `docs/plaene/`: erster Plan, erste Tickets mit `prio-a/b/c`
 
