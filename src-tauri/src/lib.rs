@@ -1,7 +1,8 @@
 mod menu;
 pub mod rclone;
 
-use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindowBuilder};
+use std::sync::{Arc, Mutex};
+use tauri::{AppHandle, Manager, RunEvent, State, WebviewUrl, WebviewWindowBuilder};
 
 const SETTINGS_WINDOW: &str = "settings";
 const ABOUT_WINDOW: &str = "about";
@@ -105,6 +106,58 @@ fn sys_locale_lang() -> String {
     sys_locale::get_locale().unwrap_or_else(|| "en".into())
 }
 
+/// The rclone sidecar, started in the background when the app starts.
+enum RcloneStatus {
+    Starting,
+    Ready(Arc<rclone::Rclone>),
+    Failed(String),
+}
+
+struct RcloneState(Mutex<RcloneStatus>);
+
+impl RcloneState {
+    fn get(&self) -> Result<Arc<rclone::Rclone>, String> {
+        match &*self.0.lock().expect("rclone state lock") {
+            RcloneStatus::Ready(rclone) => Ok(Arc::clone(rclone)),
+            RcloneStatus::Starting => Err("rclone is still starting".into()),
+            RcloneStatus::Failed(error) => Err(error.clone()),
+        }
+    }
+}
+
+/// Starts rclone off the main thread and records the result.
+fn start_rclone(app: &AppHandle) {
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        let base = app.path().app_data_dir();
+        let status = blocking(move || {
+            let base = base.map_err(|e| e.to_string())?;
+            let binary = rclone::Rclone::sidecar_path().map_err(|e| e.to_string())?;
+            rclone::Rclone::start(&binary, &base).map_err(|e| e.to_string())
+        })
+        .await;
+        let status = match status {
+            Ok(rclone) => RcloneStatus::Ready(Arc::new(rclone)),
+            Err(error) => {
+                eprintln!("{error}");
+                RcloneStatus::Failed(error)
+            }
+        };
+        *app.state::<RcloneState>().0.lock().expect("rclone state lock") = status;
+    });
+}
+
+/// The version of the bundled rclone, e.g. "v1.76.1-umzug".
+#[tauri::command]
+async fn rclone_version(state: State<'_, RcloneState>) -> Result<String, String> {
+    let rclone = state.get()?;
+    blocking(move || {
+        let answer = rclone.call("core/version", serde_json::json!({})).map_err(|e| e.to_string())?;
+        Ok(answer["version"].as_str().unwrap_or_default().to_owned())
+    })
+    .await
+}
+
 /// Runs file, process or keychain work on the blocking pool, so the main
 /// thread keeps drawing the window. A command without `async` runs on the
 /// main thread; see docs/entwicklung.md, "Befehle und Hauptthread". With
@@ -144,7 +197,9 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
+        .manage(RcloneState(Mutex::new(RcloneStatus::Starting)))
         .setup(|app| {
+            start_rclone(app.handle());
             create_main_window(app.handle())?;
             // The menu, like the UI, follows the system language; the main
             // window rebuilds it when the user picks another one.
@@ -176,8 +231,20 @@ pub fn run() {
             open_about,
             set_menu_language,
             licence_text,
-            system_locale
+            system_locale,
+            rclone_version
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running tauri application");
+        .build(tauri::generate_context!())
+        .expect("error while building tauri application")
+        .run(|app, event| {
+            if let RunEvent::Exit = event {
+                let status = std::mem::replace(
+                    &mut *app.state::<RcloneState>().0.lock().expect("rclone state lock"),
+                    RcloneStatus::Failed("Umzug is quitting".into()),
+                );
+                if let RcloneStatus::Ready(rclone) = status {
+                    rclone.stop();
+                }
+            }
+        });
 }
