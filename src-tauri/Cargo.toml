@@ -37,3 +37,4 @@ strip = true
 
 [target.'cfg(target_os = "macos")'.dependencies]
 window-vibrancy = "0.8.1"
+security-framework = "3"

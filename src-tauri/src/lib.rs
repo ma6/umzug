@@ -1,5 +1,6 @@
 mod menu;
 pub mod rclone;
+pub mod secrets;
 
 use std::sync::{Arc, Mutex};
 use tauri::{AppHandle, Manager, RunEvent, State, WebviewUrl, WebviewWindowBuilder};

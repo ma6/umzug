@@ -4135,6 +4135,7 @@ dependencies = [
 name = "umzug"
 version = "0.1.0"
 dependencies = [
+ "security-framework",
  "serde",
  "serde_json",
  "sys-locale",
