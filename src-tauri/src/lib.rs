@@ -1,4 +1,5 @@
 mod menu;
+pub mod rclone;
 
 use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindowBuilder};
 
