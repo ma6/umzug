@@ -1,0 +1,184 @@
+//! Runs the real rclone sidecar (from scripts/build-rclone.sh) against
+//! temporary folders only: copy, check, refuse, and clean up.
+
+use serde_json::{json, Value};
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+use std::time::{Duration, SystemTime};
+use umzug_lib::rclone::{Denied, RcError, Rclone};
+
+fn sidecar() -> PathBuf {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("binaries/rclone-aarch64-apple-darwin");
+    assert!(path.is_file(), "run scripts/build-rclone.sh first: {}", path.display());
+    path
+}
+
+/// A fresh folder under the system temp folder, removed when dropped.
+struct TempDir(PathBuf);
+
+impl TempDir {
+    fn new(name: &str) -> TempDir {
+        let dir = std::env::temp_dir().join(format!("umzug-it-{name}-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        TempDir(dir)
+    }
+}
+
+impl Drop for TempDir {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.0);
+    }
+}
+
+/// Every file below `dir` with its content and modification time.
+fn snapshot(dir: &Path) -> Vec<(String, Vec<u8>, SystemTime)> {
+    let mut out = Vec::new();
+    let mut stack = vec![dir.to_path_buf()];
+    while let Some(d) = stack.pop() {
+        for entry in fs::read_dir(&d).unwrap().flatten() {
+            let path = entry.path();
+            if path.is_dir() {
+                stack.push(path);
+            } else {
+                let rel = path.strip_prefix(dir).unwrap().to_string_lossy().into_owned();
+                out.push((rel, fs::read(&path).unwrap(), fs::metadata(&path).unwrap().modified().unwrap()));
+            }
+        }
+    }
+    out.sort_by(|a, b| a.0.cmp(&b.0));
+    out
+}
+
+/// Whether `pid` runs. A process that ended but whose parent has not
+/// collected it yet (a zombie, as rclone here, whose parent is this test)
+/// counts as ended.
+fn running(pid: u32) -> bool {
+    let out = Command::new("/bin/ps").args(["-o", "stat=", "-p", &pid.to_string()]).output().unwrap();
+    let stat = String::from_utf8_lossy(&out.stdout).trim().to_owned();
+    !stat.is_empty() && !stat.starts_with('Z')
+}
+
+fn fixtures(dir: &Path) {
+    let when = SystemTime::UNIX_EPOCH + Duration::from_secs(1_600_000_000);
+    for (name, content) in [
+        ("Ärger mit Søren.txt", "Grüße von Łucja Wiśniewska\n".as_bytes()),
+        ("Fotos/2019/Strand.jpg", &[0u8, 1, 2, 3, 255][..]),
+        ("leer.txt", b""),
+        ("Unterordner/Tief/noch tiefer/Notiz.md", b"# Notiz\n"),
+    ] {
+        let path = dir.join(name);
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(&path, content).unwrap();
+        fs::File::options().write(true).open(&path).unwrap().set_modified(when).unwrap();
+    }
+}
+
+fn account(rclone: &Rclone, name: &str) {
+    rclone
+        .call(
+            "config/create",
+            json!({"name": name, "type": "local", "parameters": {}, "opt": {"nonInteractive": true}}),
+        )
+        .unwrap();
+}
+
+fn fs_of(name: &str, dir: &Path) -> String {
+    format!("{name}:{}", dir.display())
+}
+
+#[test]
+fn copies_checks_and_refuses_against_a_real_rcd() {
+    let base = TempDir::new("base");
+    let src = TempDir::new("src");
+    let dst = TempDir::new("dst");
+    fixtures(&src.0);
+    let before = snapshot(&src.0);
+
+    let rclone = Rclone::start(&sidecar(), &base.0).unwrap();
+    let version = rclone.call("core/version", json!({})).unwrap();
+    assert!(version["version"].as_str().unwrap().ends_with("-umzug"), "{version}");
+
+    account(&rclone, "umzug_test_src");
+    account(&rclone, "umzug_test_dst");
+    rclone.mark_source("umzug_test_src");
+    let src_fs = fs_of("umzug_test_src", &src.0);
+    let dst_fs = fs_of("umzug_test_dst", &dst.0);
+
+    // Copy as a job.
+    let job = rclone.call_async("sync/copy", json!({"srcFs": src_fs, "dstFs": dst_fs})).unwrap();
+    rclone.wait_job(job, Duration::from_millis(50)).unwrap();
+    let copied = snapshot(&dst.0);
+    assert_eq!(copied.len(), before.len());
+    for (a, b) in before.iter().zip(&copied) {
+        assert_eq!(a.0, b.0);
+        assert_eq!(a.1, b.1, "content of {}", a.0);
+        assert_eq!(a.2, b.2, "modification time of {}", a.0);
+    }
+
+    // Check finds no difference.
+    let check = rclone.call("operations/check", json!({"srcFs": src_fs, "dstFs": dst_fs, "combined": true})).unwrap();
+    assert_eq!(check["success"], Value::Bool(true), "{check}");
+
+    // A sync, a delete and a copy into the source never reach rclone.
+    let sync = rclone.call("sync/sync", json!({"srcFs": dst_fs, "dstFs": src_fs})).unwrap_err();
+    assert!(matches!(sync, RcError::Denied(Denied::UnknownPath(_))), "{sync}");
+    let delete = rclone.call("operations/purge", json!({"fs": src_fs, "remote": ""})).unwrap_err();
+    assert!(matches!(delete, RcError::Denied(Denied::UnknownPath(_))), "{delete}");
+    let back = rclone.call("sync/copy", json!({"srcFs": dst_fs, "dstFs": src_fs})).unwrap_err();
+    assert!(matches!(back, RcError::Denied(Denied::SourceAsDestination(_))), "{back}");
+    assert_eq!(snapshot(&src.0), before, "the source must be unchanged");
+
+    // No config file anywhere: accounts live in memory only.
+    for dir in [&base.0, &src.0, &dst.0] {
+        let found = Command::new("/usr/bin/find").arg(dir).args(["-name", "rclone.conf"]).output().unwrap();
+        assert!(found.stdout.is_empty(), "rclone.conf in {}", dir.display());
+    }
+
+    // The socket folder is private.
+    let mode = std::os::unix::fs::PermissionsExt::mode(&fs::metadata(base.0.join("run")).unwrap().permissions());
+    assert_eq!(mode & 0o777, 0o700);
+
+    // Stopping ends the process and removes its files.
+    let pid = rclone.pid().unwrap();
+    rclone.stop();
+    assert!(!running(pid), "rclone {pid} still runs");
+    assert_eq!(fs::read_dir(base.0.join("run")).unwrap().count(), 0, "run folder not empty");
+}
+
+#[test]
+fn leaves_processes_alone_that_are_not_our_sidecar() {
+    let base = TempDir::new("stale");
+    let run = base.0.join("run");
+    fs::create_dir_all(&run).unwrap();
+    // A pidfile from a "crashed app" (PID that does not exist) pointing at
+    // a process that is not rclone.
+    let mut other = Command::new("/bin/sleep").arg("30").spawn().unwrap();
+    fs::write(run.join("rclone-999999.pid"), format!("{} {}\n", other.id(), run.join("rc-999999.sock").display())).unwrap();
+
+    let rclone = Rclone::start(&sidecar(), &base.0).unwrap();
+    assert!(other.try_wait().unwrap().is_none(), "a foreign process was ended");
+    assert!(!run.join("rclone-999999.pid").exists(), "stale pidfile not removed");
+    rclone.stop();
+    other.kill().unwrap();
+    other.wait().unwrap();
+}
+
+#[test]
+fn ends_an_rclone_left_behind_by_a_crashed_app() {
+    let base = TempDir::new("crash");
+    let first = Rclone::start(&sidecar(), &base.0).unwrap();
+    let pid = first.pid().unwrap();
+    // Pretend the app that started it died: rename its pidfile to one of a
+    // PID that does not exist, and forget the handle without stopping.
+    let run = base.0.join("run");
+    let own = run.join(format!("rclone-{}.pid", std::process::id()));
+    fs::rename(&own, run.join("rclone-999998.pid")).unwrap();
+    std::mem::forget(first);
+
+    let second = Rclone::start(&sidecar(), &base.0).unwrap();
+    std::thread::sleep(Duration::from_millis(500));
+    assert!(!running(pid), "orphaned rclone {pid} still runs");
+    second.stop();
+}

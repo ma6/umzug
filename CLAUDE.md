@@ -32,8 +32,10 @@ kein Abwägungsfall; im Zweifel anhalten und fragen.
    vorher gesehen und bestätigt hat** (Vorschau, Wahl je Problemart).
 3. **Nur `copy`, `copyto` und `check`.** Die App ruft nie `sync`, `move`,
    `moveto`, `delete`, `deletefile`, `purge`, `rmdir(s)`, `cleanup` oder
-   `bisync` auf, auch nicht über `operations/*` der rc-API. Eine Allowlist
-   im Rust-Code erzwingt das, mit Test.
+   `bisync` auf, auch nicht über `operations/*` der rc-API. Das erzwingt die
+   Allowlist in `src-tauri/src/rclone/allowlist.rs`: Jeder rc-Aufruf geht
+   durch sie, und eine Quelle ist nie Ziel. Jede Erweiterung braucht einen
+   Test und Martins Freigabe.
 4. **Jede kopierte Datei wird geprüft:** Größe immer, Prüfsumme wo beide
    Anbieter eine gemeinsame haben. Am Ende steht ein Bericht: kopiert,
    übersprungen (mit Grund), fehlgeschlagen.

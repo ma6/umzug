@@ -45,17 +45,25 @@ Svelte-UI ──invoke──▶ Rust-Kern (Tauri) ──HTTP über Unix-Socket�
   ausdrücklich geleert.
 - Konten entstehen zur Laufzeit per `config/create` im Speicher (Body der
   HTTP-Anfrage, nicht argv). `--config ""` = nur im Speicher, keine
-  `rclone.conf`. Spike prüft, dass das mit rc-Jobs in 1.76 sauber läuft
-  (Forum meldet ältere Probleme); Rückfall: verschlüsselte Config mit
-  `--password-command`, das ein Hilfsprogramm der App aufruft, das den
-  Schlüssel aus dem Schlüsselbund auf stdout gibt.
+  `rclone.conf`. **Spike erledigt (#2):** Mit rclone 1.76.1 laufen
+  `config/create`, `sync/copy` als Job und `operations/check` sauber ohne
+  Config-Datei; der Integrationstest prüft, dass keine `rclone.conf`
+  entsteht. Über den Socket braucht `config/*` trotzdem `--rc-no-auth`;
+  geschützt ist der Socket durch den `0700`-Ordner.
+- Grenze (#2): Nach einem harten Absturz oder `kill` der App läuft rclone
+  weiter, bis Umzug das nächste Mal startet und es beendet (macOS beendet
+  Kindprozesse nicht mit dem Elternprozess). Ein laufender Job kopiert dabei
+  höchstens weiter, er löscht nichts.
 - Erneuerte Microsoft-Tokens: rclone erneuert im Speicher; der Kern liest
   nach jedem Job und alle 10 min `config/get`, vergleicht und schreibt bei
   Änderung in den Schlüsselbund. Antworten von `config/*` werden nie geloggt.
-- **Allowlist im Rust-Kern** (mit Test): nur `sync/copy`, `operations/copyfile`
-  (= copyto), `operations/check`, `operations/hashsum`, `operations/list`,
-  `operations/about`, `operations/fsinfo`, `config/create|get|delete` (nur
-  die In-Memory-Konten), `job/*`, `core/stats`, `core/bwlimit`, `core/quit`.
+- **Allowlist im Rust-Kern** (`src-tauri/src/rclone/allowlist.rs`, mit
+  Test): nur `sync/copy`, `operations/copyfile` (= copyto),
+  `operations/check`, `operations/hashsum`, lesende `operations/*`,
+  `config/*` für Konten `umzug_*` im Speicher, `job/*` und Zustand
+  (`core/stats`, `core/bwlimit`, `core/quit` u. a.). Jeder Ort muss ein
+  Konto `umzug_<name>:` sein; `_config`/`_filter` nur mit bekannten
+  Schlüsseln; eine Quelle ist nie `dstFs`.
   Alles andere, insbesondere `sync/sync`, `sync/move`, `sync/bisync`,
   `operations/delete*`, `purge`, `rmdir*`, `movefile`, `cleanup`, wird
   abgelehnt, bevor es den Socket erreicht.

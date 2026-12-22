@@ -89,12 +89,15 @@ static/theme-init.js     setzt Theme, Plattform und Sprache vor dem ersten Zeich
 src-tauri/               Rust-Kern
   src/lib.rs             Fenster, Plugins, Befehle
   src/menu.rs            natives Menü, übersetzt
+  src/rclone/            rclone-Sidecar: Start, rc-Aufrufe, Allowlist (siehe unten)
+  tests/rclone_daemon.rs echtes rclone gegen Temp-Ordner: kopieren, prüfen, ablehnen
   tauri.conf.json        gemeinsame Konfiguration
   tauri.macos.conf.json  macOS: Overlay-Titelleiste, Transparenz für Vibrancy
   Entitlements.plist     Hardened Runtime, Ausnahmen
   capabilities/          Rechte der Fenster
   deny.toml, about.toml  Lizenz-Allowlist (cargo-deny, cargo-about)
-scripts/                 dev.sh, release.sh, Lizenzen, Icons, Cask
+scripts/                 dev.sh, release.sh, build-rclone.sh, Lizenzen, Icons, Cask
+sidecar/rclone/          Go-Modul des mitgelieferten rclone (siehe build.md)
 packaging/homebrew/      Vorlage des Homebrew-Casks
 ```
 
@@ -203,3 +206,34 @@ suchen“ in den Einstellungen schickt bei einem Fund `update://found`,
 vorn und installiert mit derselben Nachfrage) und schließt die
 Einstellungen. Schlüssel, `latest.json` und Release: siehe
 [build.md](build.md#updates).
+
+## rclone steuern
+
+`src-tauri/src/rclone/` startet den Sidecar und spricht mit ihm.
+`Rclone::start` läuft beim App-Start im Hintergrund (`RcloneState` in
+`lib.rs`); Befehle holen sich die Instanz mit `state.get()`.
+
+- **Start:** `rclone rcd --config "" --rc-addr unix://…/run/rc-<app-pid>.sock
+  --rc-no-auth --cache-dir …/cache` mit leerer Umgebung (nur `HOME` auf den
+  App-Datenordner). Keine `rclone.conf`, Konten nur im Speicher. Der Ordner
+  `run/` hat die Rechte `0700`; über den Socket umgeht rclone seine
+  Anmeldung, `--rc-no-auth` braucht es trotzdem für `config/*`. Ist der
+  Socket-Pfad länger als 103 Byte, liegt er unter `$TMPDIR/umzug-rc/`.
+- **Aufrufe:** `Rclone::call(pfad, params)` prüft erst die Allowlist
+  (`allowlist.rs`), dann geht der Aufruf als HTTP über den Socket
+  (`client.rs`, ohne Abhängigkeiten). Langes läuft als Job:
+  `call_async` und `wait_job`. Parameter und Antworten werden nie geloggt;
+  Fehler enthalten nur rclones Meldung, nie das Echo der Eingabe.
+- **Allowlist:** nur kopieren, prüfen, lesen, Konten im Speicher, Jobs,
+  Zustand. Jeder Ort muss ein Konto `umzug_<name>:` sein, `_config` und
+  `_filter` nur mit bekannten Schlüsseln, eine als Quelle markierte
+  (`mark_source`) Verbindung ist nie Ziel. Neue rc-Befehle nur hier, mit
+  Test und Freigabe (Regel 3 in `CLAUDE.md`).
+- **Ende:** Beim Beenden der App (`RunEvent::Exit`, z. B. ⌘Q) `core/quit`,
+  nach 2 s wird der Prozess beendet. Nach einem Absturz oder `kill` läuft
+  rclone weiter (macOS beendet Kinder nicht mit dem Elternprozess); der
+  nächste Start beendet es über `run/rclone-<app-pid>.pid`, aber nur, wenn
+  der Prozess wirklich der Sidecar ist. Dev-Build und installierte App
+  stören sich nicht, weil alle Dateien die PID der App im Namen tragen.
+- **Ausgaben:** rclones stderr liegt nur im Speicher (letzte 200 Zeilen,
+  `log_tail`), für Fehlermeldungen. Keine Logdatei.
