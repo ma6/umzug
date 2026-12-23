@@ -33,7 +33,7 @@ email, calendars and photo libraries.
 
 ## Status
 
-Version 0.1.0 is the first release. It covers the main route
+Version 0.1.0 is out, the first release. It covers the main route
 OneDrive → Nextcloud and folders on your Mac. What comes next is in the
 [issues](https://github.com/ma6/umzug/issues).
 
