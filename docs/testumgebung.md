@@ -174,8 +174,9 @@ verwenden, auch nicht zum Lesen.**
    ```sh
    scripts/onedrive-test-login.sh
    ```
-   Der Browser öffnet sich; mit dem Testkonto anmelden und den Zugriff
-   erlauben. Das Skript nimmt nur das Konto aus `onedrive-allowed-user` an
+   Das Skript startet das mitgebaute rclone (vorher einmal `scripts/dev.sh`
+   oder `scripts/build-rclone.sh`). Der Browser öffnet sich; mit dem
+   **Testkonto** anmelden und „rclone“ den Zugriff erlauben. Das Skript nimmt nur das Konto aus `onedrive-allowed-user` an
    und legt das Token unter `onedrive-token` im Test-Dienst ab, sonst
    nirgends. Die Tests erneuern es selbst. `teardown.sh` lässt es stehen;
    löschen mit `security delete-generic-password -s
@@ -184,42 +185,11 @@ verwenden, auch nicht zum Lesen.**
 Ohne `onedrive-token` überspringt `scripts/test-e2e.sh` die OneDrive-Tests
 und sagt das.
 
-## App-Registrierung bei Microsoft
+## Anmeldung bei Microsoft
 
-Umzug meldet sich mit einer eigenen App-Registrierung an, nicht mit der von
-rclone. Einmalig, mit Martins eigenem Microsoft-Konto (nicht dem
-Testkonto, damit die Registrierung bleibt, wenn das Testkonto gelöscht
-wird):
-
-1. **Verzeichnis anlegen (Entra-Mandant).** Ein privates Microsoft-Konto
-   allein darf meist keine App registrieren: Im Portal landet es sonst im
-   Verzeichnis „Microsoft Services“ und bekommt Fehler. Ein eigenes
-   Verzeichnis entsteht mit einem kostenlosen Azure-Konto
-   ([azure.microsoft.com/free](https://azure.microsoft.com/free)). Microsoft
-   fragt dabei nach einer Kreditkarte, nur zur Identitätsprüfung; abgebucht
-   wird erst nach einem ausdrücklichen Wechsel zu „Nutzungsbasierte
-   Bezahlung“. Umzug braucht keinen Azure-Dienst, die Registrierung bleibt
-   auch nach Ablauf des Testguthabens.
-2. [entra.microsoft.com](https://entra.microsoft.com) öffnen und mit
-   demselben Konto anmelden. Oben rechts prüfen, dass das eigene
-   Verzeichnis gewählt ist (Standardverzeichnis), nicht „Microsoft
-   Services“.
-3. **Anwendungen › App-Registrierungen › Neue Registrierung**:
-   - Name: `Umzug`
-   - Unterstützte Kontotypen: **Nur persönliche Microsoft-Konten**
-   - Umleitungs-URI: Plattform **Öffentlicher Client/nativ (mobil und
-     Desktop)**, Adresse `http://localhost`
-4. **Registrieren**. Die **Anwendungs-ID (Client-ID)** auf der
-   Übersichtsseite kopieren.
-5. **Authentifizierung**: „Öffentliche Clientflows zulassen“ auf **Ja**.
-6. **API-Berechtigungen › Berechtigung hinzufügen › Microsoft Graph ›
-   Delegierte Berechtigungen**: `Files.Read.All`, `offline_access`,
-   `User.Read`. Eine Administratorzustimmung ist für private Konten nicht
-   nötig; jede Person stimmt bei der Anmeldung selbst zu.
-7. Kein geheimer Clientschlüssel: Umzug ist ein öffentlicher Client mit
-   PKCE.
-8. Die Client-ID an Claude geben oder selbst in `src-tauri/src/onedrive.rs`
-   als `CLIENT_ID` eintragen. Sie ist kein Geheimnis und darf ins Repo.
+Umzug braucht keine eigene App-Registrierung: Die Anmeldung läuft über
+rclones eigene Registrierung (Entscheidung vom 23.12.2026). Im
+Zustimmungsdialog von Microsoft steht deshalb „rclone“.
 
 Für OneDrive als Ziel (#23) kommt später `Files.ReadWrite.All` dazu, mit
 eigener Zustimmung.

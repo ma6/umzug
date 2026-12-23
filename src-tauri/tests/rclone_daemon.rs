@@ -182,3 +182,37 @@ fn ends_an_rclone_left_behind_by_a_crashed_app() {
     assert!(!running(pid), "orphaned rclone {pid} still runs");
     second.stop();
 }
+
+/// rclone's own login up to the point where it waits for the browser:
+/// the page is handed out, cancelling ends it, the temporary account is
+/// gone. No one signs in; Microsoft is not asked.
+#[test]
+fn a_login_waits_for_the_browser_and_can_be_cancelled() {
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::sync::Arc;
+    use umzug_lib::rclone::login::{self, LoginError, LOGIN_REMOTE};
+    let base = TempDir::new("login");
+    let rclone = Arc::new(Rclone::start(&sidecar(), &base.0).unwrap());
+    let cancel = Arc::new(AtomicBool::new(false));
+    let worker = {
+        let (rclone, cancel) = (Arc::clone(&rclone), Arc::clone(&cancel));
+        std::thread::spawn(move || {
+            let mut pages = Vec::new();
+            let result = login::run(&rclone, &umzug_lib::onedrive::login_spec("de"), &cancel, Duration::from_secs(30), &mut |p| {
+                pages.push(p.to_owned());
+                cancel.store(true, Ordering::Relaxed);
+            });
+            (result.err(), pages)
+        })
+    };
+    let (error, pages) = worker.join().unwrap();
+    assert_eq!(error, Some(LoginError::Cancelled));
+    assert_eq!(pages.len(), 1);
+    assert!(pages[0].starts_with("http://127.0.0.1:53682/auth?state="), "{pages:?}");
+    assert_eq!(rclone.call("config/oauthstatus", json!({})).unwrap()["status"], "stopped");
+    assert!(rclone.call("config/get", json!({"name": LOGIN_REMOTE})).map(|c| c.as_object().is_none_or(|o| o.is_empty())).unwrap_or(true));
+    // A login that is never finished ends at the deadline.
+    let never = AtomicBool::new(false);
+    let late = login::run(&rclone, &umzug_lib::onedrive::login_spec("en"), &never, Duration::from_millis(600), &mut |_| {});
+    assert_eq!(late.err(), Some(LoginError::Expired));
+}

@@ -11,7 +11,7 @@ use serde_json::json;
 use std::sync::Arc;
 use std::time::Duration;
 use umzug_lib::accounts::Accounts;
-use umzug_lib::onedrive::{self, Endpoints, Graph, Token};
+use umzug_lib::onedrive::{self, Graph, Token};
 use umzug_lib::rclone::Rclone;
 use umzug_lib::secrets::{Keychain, SecretStore};
 
@@ -29,41 +29,51 @@ impl Drop for Cleanup {
     }
 }
 
-/// The test account's token, renewed if it is about to expire; a renewed
-/// one goes back to the test keychain.
-fn token(endpoints: &Endpoints) -> Token {
-    let token = Token::from_rclone(&test_secret("onedrive-token")).expect("onedrive-token is not a token");
+/// The test account's token, renewed by rclone if it is about to expire
+/// (rclone renews with its own app registration); a renewed one goes back
+/// to the test keychain.
+fn token(rclone: &Rclone) -> String {
+    let stored = test_secret("onedrive-token");
+    let token = Token::from_rclone(&stored).expect("onedrive-token is not a token");
     if token.fresh() {
-        return token;
+        return stored;
     }
-    let renewed = onedrive::renew(endpoints, &token.refresh).expect("renewing the test token");
+    let probe = "umzug_probe";
+    rclone
+        .call(
+            "config/create",
+            json!({"name": probe, "type": "onedrive", "parameters": {"token": stored, "tenant": "consumers", "access_scopes": onedrive::RCLONE_SCOPES}, "opt": {"nonInteractive": true}}),
+        )
+        .expect("probe account");
+    rclone.call("operations/about", json!({"fs": format!("{probe}:")})).expect("renewing the test token");
+    let renewed = rclone.call("config/get", json!({"name": probe})).unwrap()["token"].as_str().unwrap().to_owned();
+    let _ = rclone.call("config/delete", json!({"name": probe}));
     // Through the keychain API, as the login script does: never in argv.
-    security_framework::passwords::set_generic_password(TEST_SERVICE, "onedrive-token", renewed.to_rclone().expose().as_bytes())
-        .expect("storing the renewed test token");
+    security_framework::passwords::set_generic_password(TEST_SERVICE, "onedrive-token", renewed.as_bytes()).expect("storing the renewed test token");
     renewed
 }
 
 #[test]
 #[ignore = "needs the OneDrive test account: scripts/onedrive-test-login.sh, then scripts/test-e2e.sh"]
 fn connects_reads_and_cannot_write_the_onedrive_test_account() {
-    let endpoints = Endpoints::microsoft().expect("onedrive::CLIENT_ID is empty");
-    let token = token(&endpoints);
-    let info = onedrive::describe(&Graph::new(&endpoints, &token.access).unwrap()).unwrap();
+    let tmp = TempDir::new("onedrive");
+    let rclone = Rclone::start(&common::sidecar(), &tmp.0.join("app")).unwrap();
+    let token = umzug_lib::secrets::Secret::new(token(&rclone));
+    let access = Token::from_rclone(token.expose()).unwrap().access;
+    let info = onedrive::describe(&Graph::new(onedrive::GRAPH, &access).unwrap()).unwrap();
     common::guard_onedrive(&info.email);
     assert_eq!(info.drive_type, "personal");
 
-    let tmp = TempDir::new("onedrive");
     let store = Arc::new(Keychain::new(TEST_SERVICE));
     let mut cleanup = Cleanup { store: Arc::clone(&store), ids: Vec::new() };
     let accounts = Accounts::load(tmp.0.join("data/accounts.json"), store.clone()).unwrap();
-    let account = accounts.add_onedrive(&info, &endpoints.client_id, &token.to_rclone(), None).unwrap();
+    let account = accounts.add_onedrive(&info, &token, None).unwrap();
     cleanup.ids.push(account.id.clone());
     std::fs::create_dir_all(tmp.0.join("quelle")).unwrap();
     let folder = accounts.add_folder(&tmp.0.join("quelle")).unwrap();
     cleanup.ids.push(folder.id.clone());
     std::fs::write(tmp.0.join("quelle/Schreibversuch.txt"), "darf nicht ankommen").unwrap();
 
-    let rclone = Rclone::start(&common::sidecar(), &tmp.0.join("app")).unwrap();
     accounts.activate(&rclone, &account.id).unwrap();
     accounts.activate(&rclone, &folder.id).unwrap();
 

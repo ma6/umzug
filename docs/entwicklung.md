@@ -108,12 +108,12 @@ src-tauri/               Rust-Kern
   src/preview.rs         Vorschau: beide Seiten lesen, Namensregeln, Umbenennen, Auftrag
   src/copy.rs            Kopieren: Auftrag ausführen, Fortschritt, Pause, Warten aufs Netz
   src/verify.rs          Prüfen: jede Datei mit der Quelle vergleichen (drei Stufen)
-  src/rclone/            rclone-Sidecar: Start, rc-Aufrufe, Allowlist (siehe unten)
+  src/rclone/            rclone-Sidecar: Start, rc-Aufrufe, Allowlist, Anmeldung über rclone (login.rs)
   tests/rclone_daemon.rs echtes rclone gegen Temp-Ordner: kopieren, prüfen, ablehnen
   tests/e2e_local.rs     Ende-zu-Ende Ordner → Ordner mit den Testdateien
   tests/e2e_nextcloud.rs Ende-zu-Ende gegen die Test-Nextcloud (#[ignore])
   tests/e2e_onedrive.rs  Ende-zu-Ende gegen das OneDrive-Testkonto (#[ignore])
-  examples/onedrive_test_login.rs  Token des OneDrive-Testkontos holen (onedrive-test-login.sh)
+  examples/onedrive_test_login.rs  Token des OneDrive-Testkontos holen, über rclones Anmeldung (onedrive-test-login.sh)
   tests/common/          Helfer und Schutz: nur Test-Schlüsselbund, nur Test-Server
   tauri.conf.json        gemeinsame Konfiguration
   tauri.macos.conf.json  macOS: Overlay-Titelleiste, Transparenz für Vibrancy
@@ -297,34 +297,45 @@ Hinweistext `places.provider.*`.
 
 ## OneDrive verbinden
 
-`src-tauri/src/onedrive.rs` meldet bei Microsoft an, ohne rclone: eigene
-App-Registrierung „Umzug“ (`onedrive::CLIENT_ID`, öffentlicher Client, kein
-Geheimnis), Autorität `login.microsoftonline.com/consumers`, also nur
-private Konten. Ist `CLIENT_ID` leer, zeigt die Oberfläche den Knopf nicht
-(`onedrive_available`).
+Die Anmeldung führt rclone selbst durch, mit seiner eigenen
+App-Registrierung bei Microsoft (Entscheidung vom 23.12.2026, siehe
+`docs/plaene/umzug-1.md`). Client-ID und Client-Geheimnis bleiben in
+rclone. `src-tauri/src/rclone/login.rs` steuert rclones
+Konfigurationsfragen über die rc-API und taugt für jeden Anbieter mit
+OAuth (`LoginSpec`). Genutzt wird es bisher nur für OneDrive.
 
-1. `onedrive_login_start(lang)`: `start` lauscht auf einem freien Port von
-   `127.0.0.1` (und `::1`, falls frei), erzeugt PKCE-Verifier (S256) und
-   `state` (ring) und öffnet die Anmeldeseite im Browser. Scopes
-   `Files.Read.All offline_access User.Read`, Redirect
-   `http://localhost:<port>`.
-2. `wait` nimmt genau die Anfrage mit passendem `state` an, zeigt im
-   Browser „Du kannst dieses Fenster schließen …“ (Sprache aus `lang`) und
-   gibt nach 10 min auf. `onedrive_login_reopen`, `onedrive_login_cancel`.
-3. `exchange` tauscht den Code gegen das Token, `describe` fragt Graph
-   (`/me`, `/me/drive`). Ist das Laufwerk nicht `personal`, endet die
-   Anmeldung mit `business`. `Accounts::add_onedrive` legt das Konto an
-   (eins je `drive_id`; erneute Anmeldung ersetzt nur das Token). Danach
-   kommt `onedrive://login` wie bei Nextcloud.
+1. `onedrive_login_start(lang)` startet `login::run` mit
+   `onedrive::login_spec(lang)` im Hintergrund:
+   - `config/create` für das vorläufige Konto `umzug_login`, mit
+     `tenant = consumers` (nur private Konten) und `access_scopes =
+     "Files.Read.All User.Read offline_access"` (nur lesen). rclone fragt
+     `config_is_local`.
+   - Die Antwort `true` geht per `config/update` mit Opt `continue`,
+     `state` und `result` als Job. Sie trägt die Seite für den Rückweg
+     (`config_template`, de/en) und `config_auth_no_browser`. rclone
+     merkt sich `config_*` nur für diesen einen Aufruf. Der Job läuft, bis
+     der Browser zurück ist: rclone hört auf `127.0.0.1:53682`.
+   - `config/oauthstatus` nennt die Adresse
+     `http://127.0.0.1:53682/auth?state=…`. Umzug öffnet sie über das
+     Opener-Plugin. `onedrive_login_reopen` öffnet sie noch einmal.
+   - Endet der Job erfolgreich (rclone fragt dann nach dem Laufwerkstyp),
+     liest Umzug das Token mit `config/get`. Es kommt mit seinen Teilen in
+     den Redactor, danach entfernt `config/delete` das vorläufige Konto.
+   - `onedrive_login_cancel` und die 10 Minuten Wartezeit beenden die
+     Anmeldung mit `config/oauthstop`. Ist der Port belegt, kommt `busy`.
+2. `describe` fragt Graph (`/me`, `/me/drive`). Ist das Laufwerk nicht
+   `personal`, endet die Anmeldung mit `business`.
+3. `Accounts::add_onedrive` legt das Konto an: eins je `drive_id`, eine
+   erneute Anmeldung ersetzt nur das Token. Danach kommt `onedrive://login`
+   wie bei Nextcloud.
 
-Für rclone bekommt das Konto `client_id`, `drive_id`, `drive_type`, das
-Token im Format von Go (`Token::to_rclone`) und fest
+Für rclone bekommt das Konto `drive_id`, `drive_type`, das Token und fest
 `access_scopes = "Files.Read.All offline_access"` und `tenant = consumers`
-(`Kind::fixed_params`). So fragt `config/create` nicht nach dem
-Laufwerkstyp, und rclone erneuert das Token nur zum Lesen. Erneuerte Tokens
-schreibt `sync_tokens` zurück; Zugangs- und Erneuerungs-Token kommen dabei
-einzeln in den Redactor. `Graph` kennt nur GET. Fehler sind Schlüssel
-(`OdError`, in der Oberfläche `onedrive.error.*`).
+(`Kind::fixed_params`). Es bekommt keine `client_id`, rclone nimmt also
+seine eigene. Das Token erneuert nur rclone; braucht Umzug ein frisches
+für Graph, löst ein `operations/about` auf das Konto die Erneuerung aus.
+Erneuerte Tokens schreibt `sync_tokens` zurück. `Graph` kennt nur GET.
+Fehler sind Schlüssel (`OdError`, in der Oberfläche `onedrive.error.*`).
 
 ## Ablauf und Auswahl
 

@@ -43,6 +43,10 @@ const PATHS: &[(&str, &[&str])] = &[
     ("config/get", &["name"]),
     ("config/delete", &["name"]),
     ("config/listremotes", &[]),
+    // A login through rclone's own app registration (rclone/login.rs):
+    // whether it waits for the browser, and cancelling it.
+    ("config/oauthstatus", &[]),
+    ("config/oauthstop", &[]),
     // Jobs.
     ("job/status", &["jobid"]),
     ("job/list", &[]),
@@ -84,12 +88,19 @@ const FILTER_KEYS: [&str; 7] = ["ExcludeRule", "IncludeRule", "FilterRule", "Min
 /// how files are named, linked or deleted.
 const BACKEND_PARAMS: [(&str, &[&str]); 3] = [
     ("local", &[]),
-    ("onedrive", &["client_id", "token", "drive_id", "drive_type", "access_scopes", "tenant"]),
+    // `config_template` (the page after the login) and
+    // `config_auth_no_browser` only live for the login call.
+    ("onedrive", &["token", "drive_id", "drive_type", "access_scopes", "tenant", "config_template", "config_auth_no_browser"]),
     ("webdav", &["url", "vendor", "user", "pass"]),
 ];
 
 /// Keys allowed in `opt` of config/create and config/update.
-const CONFIG_OPT_KEYS: [&str; 3] = ["obscure", "noObscure", "nonInteractive"];
+/// `continue`, `state` and `result` answer rclone's configuration
+/// questions during a login.
+const CONFIG_OPT_KEYS: [&str; 6] = ["obscure", "noObscure", "nonInteractive", "continue", "state", "result"];
+
+/// `config/*` calls that name no account.
+const CONFIG_WITHOUT_NAME: [&str; 3] = ["config/listremotes", "config/oauthstatus", "config/oauthstop"];
 
 /// Which accounts are sources, and which destinations may have files
 /// replaced. A source is only ever read: it may never be the destination
@@ -180,8 +191,10 @@ pub fn check(path: &str, params: &Value, roles: &Roles) -> Result<(), Denied> {
         _ => return Err(Denied::NotAnObject),
     };
 
-    // Calls on a location may run as a job; config, job and state calls not.
-    let takes_jobs = allowed.contains(&"srcFs") || allowed.contains(&"fs");
+    // Calls on a location may run as a job; config, job and state calls
+    // not, except config/update: the answer that starts a login waits for
+    // the browser.
+    let takes_jobs = allowed.contains(&"srcFs") || allowed.contains(&"fs") || path == "config/update";
     for key in params.keys().map(String::as_str) {
         let job_param = takes_jobs && JOB.contains(&key);
         if !allowed.contains(&key) && !job_param {
@@ -214,7 +227,7 @@ pub fn check(path: &str, params: &Value, roles: &Roles) -> Result<(), Denied> {
             if !is_account_name(name) {
                 return Err(Denied::BadRemoteName(name.to_owned()));
             }
-        } else if path != "config/listremotes" {
+        } else if !CONFIG_WITHOUT_NAME.contains(&path) {
             return Err(Denied::BadRemoteName(String::new()));
         }
         if let Some(kind) = params.get("type") {
@@ -400,8 +413,30 @@ mod tests {
         assert_eq!(denied("config/create", json!({"name": "umzug_x", "type": "crypt"})), Denied::BadBackend("crypt".into()));
         assert_eq!(denied("config/create", json!({"name": "umzug_x"})), Denied::BadBackend(String::new()));
         assert_eq!(
-            denied("config/create", json!({"name": "umzug_x", "type": "local", "opt": {"continue": true}})),
-            Denied::ConfigOpt("continue".into())
+            denied("config/create", json!({"name": "umzug_x", "type": "local", "opt": {"all": true}})),
+            Denied::ConfigOpt("all".into())
+        );
+        assert_eq!(denied("config/update", json!({"name": "umzug_x", "opt": {"edit": true}})), Denied::ConfigOpt("edit".into()));
+    }
+
+    #[test]
+    fn a_login_runs_through_rclones_questions() {
+        ok("config/oauthstatus", json!({}));
+        ok("config/oauthstop", json!({}));
+        assert_eq!(denied("config/oauthstatus", json!({"name": "umzug_x"})), Denied::UnknownParam("name".into()));
+        ok(
+            "config/create",
+            json!({"name": "umzug_login", "type": "onedrive", "parameters": {"tenant": "consumers", "access_scopes": "Files.Read.All"}, "opt": {"nonInteractive": true, "obscure": true}}),
+        );
+        ok(
+            "config/update",
+            json!({"name": "umzug_login", "parameters": {"config_template": "<p>ok</p>", "config_auth_no_browser": "true"},
+                   "opt": {"nonInteractive": true, "continue": true, "state": "*oauth-islocal,choose_type,,", "result": "true"}, "_async": true}),
+        );
+        // rclone's own app is used: no client ID or secret of anyone else.
+        assert_eq!(
+            denied("config/create", json!({"name": "umzug_x", "type": "onedrive", "parameters": {"client_secret": "s"}})),
+            Denied::BackendParam("client_secret".into())
         );
     }
 
@@ -434,7 +469,7 @@ mod tests {
 
     #[test]
     fn accounts_have_only_known_options() {
-        let onedrive = json!({"client_id": "c", "token": "{}", "drive_id": "d", "drive_type": "personal", "access_scopes": "Files.Read.All offline_access", "tenant": "consumers"});
+        let onedrive = json!({"token": "{}", "drive_id": "d", "drive_type": "personal", "access_scopes": "Files.Read.All offline_access", "tenant": "consumers"});
         ok("config/create", json!({"name": "umzug_od", "type": "onedrive", "parameters": onedrive}));
         ok("config/create", json!({"name": "umzug_nc", "type": "webdav", "parameters": {"url": "u", "vendor": "nextcloud", "user": "s", "pass": "p"}}));
         ok("config/create", json!({"name": "umzug_l", "type": "local", "parameters": {}}));

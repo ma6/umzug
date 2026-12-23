@@ -3,7 +3,7 @@ import { oneDriveErrorText } from "./onedrive.svelte";
 
 describe("oneDriveErrorText", () => {
   it("has a text for every error Rust sends", () => {
-    const keys = ["notSetUp", "unreachable", "certificate", "business", "denied", "expired"];
+    const keys = ["busy", "unavailable", "unreachable", "certificate", "business", "denied", "expired"];
     const texts = keys.map(oneDriveErrorText);
     expect(new Set(texts).size).toBe(keys.length);
     for (const text of texts) expect(text).not.toBe(oneDriveErrorText("failed"));

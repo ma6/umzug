@@ -256,7 +256,6 @@ impl Accounts {
     pub fn add_onedrive(
         &self,
         info: &crate::onedrive::Info,
-        client_id: &str,
         token: &Secret,
         rclone: Option<&Rclone>,
     ) -> Result<Account, AccountError> {
@@ -278,7 +277,6 @@ impl Accounts {
             format!("OneDrive ({} · {})", info.display_name, info.email)
         };
         let params = BTreeMap::from([
-            ("client_id".to_owned(), client_id.to_owned()),
             ("drive_id".to_owned(), info.drive_id.clone()),
             ("drive_type".to_owned(), info.drive_type.clone()),
         ]);
@@ -626,17 +624,17 @@ mod tests {
             quota_free: None,
             quota_total: None,
         };
-        let first = accounts.add_onedrive(&info, "client", &Secret::new("TOKEN-1"), None).unwrap();
+        let first = accounts.add_onedrive(&info, &Secret::new("TOKEN-1"), None).unwrap();
         assert_eq!(first.label, "OneDrive (Łucja Wiśniewska · lucja@example.org)");
         assert_eq!(first.params["drive_id"], "0123abcd");
-        assert_eq!(first.params["client_id"], "client");
+        assert!(!first.params.contains_key("client_id"), "rclone's own app signs in");
         assert!(!first.params.contains_key("token"));
-        let again = accounts.add_onedrive(&info, "client", &Secret::new("TOKEN-2"), None).unwrap();
+        let again = accounts.add_onedrive(&info, &Secret::new("TOKEN-2"), None).unwrap();
         assert_eq!(again.id, first.id);
         assert_eq!(store.get(&first.id).unwrap().unwrap()["token"].expose(), "TOKEN-2");
         info.drive_id = "4567ef".into();
         info.email = String::new();
-        let second = accounts.add_onedrive(&info, "client", &Secret::new("TOKEN-3"), None).unwrap();
+        let second = accounts.add_onedrive(&info, &Secret::new("TOKEN-3"), None).unwrap();
         assert_eq!(second.label, "OneDrive (Łucja Wiśniewska)");
         assert_eq!(accounts.list().len(), 2, "several OneDrive accounts");
         let _ = std::fs::remove_dir_all(temp_file("onedrive").parent().unwrap());

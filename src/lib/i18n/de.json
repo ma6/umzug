@@ -147,22 +147,24 @@
   "onedrive": {
     "browser": {
       "title": "Bei Microsoft anmelden",
-      "message": "Melde dich im Browser mit deinem Microsoft-Konto an und erlaube Umzug, deine Dateien zu lesen. Danach geht es hier von selbst weiter.",
+      "message": "Melde dich im Browser mit deinem privaten Microsoft-Konto an. Danach geht es hier von selbst weiter.",
       "readOnly": "Umzug bittet nur ums Lesen. In deinem OneDrive ändert es nichts.",
       "reopen": "Browser noch einmal öffnen",
-      "waiting": "Umzug wartet auf deine Anmeldung …"
+      "waiting": "Umzug wartet auf deine Anmeldung …",
+      "rclone": "Microsoft fragt dabei, ob „rclone“ deine Dateien lesen darf. rclone ist das Programm in Umzug, das kopiert. Klick dort auf „Annehmen“."
     },
     "cancel": "Abbrechen",
     "close": "Schließen",
     "done": "„{label}“ ist verbunden.",
     "error": {
-      "notSetUp": "Diese Version von Umzug kann OneDrive noch nicht verbinden. Lade die neueste Version.",
       "unreachable": "Umzug erreicht Microsoft nicht. Prüfe deine Internetverbindung und versuche es noch einmal.",
       "certificate": "Die Verbindung zu Microsoft ist nicht sicher. Das passiert oft in öffentlichen WLANs, z. B. im Hotel. Versuche es in einem anderen Netz.",
       "business": "Das ist ein Konto einer Firma, Schule oder Uni. Umzug kopiert nur aus privaten OneDrive-Konten. Melde dich mit deinem privaten Microsoft-Konto an.",
       "denied": "Microsoft hat die Anmeldung abgelehnt. Starte sie noch einmal und erlaube Umzug den Zugriff.",
       "expired": "Die Anmeldung hat zu lange gedauert. Starte sie noch einmal.",
-      "failed": "Das hat nicht geklappt. Versuche es noch einmal."
+      "failed": "Das hat nicht geklappt. Versuche es noch einmal.",
+      "busy": "Gerade läuft schon eine andere Anmeldung. Schließe sie und versuche es noch einmal.",
+      "unavailable": "Umzug ist noch nicht bereit. Warte einen Moment und versuche es noch einmal."
     },
     "retry": "Noch einmal versuchen"
   },

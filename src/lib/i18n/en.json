@@ -147,22 +147,24 @@
   "onedrive": {
     "browser": {
       "title": "Sign in with Microsoft",
-      "message": "Sign in with your Microsoft account in your browser and allow Umzug to read your files. Then it continues here by itself.",
+      "message": "Sign in with your personal Microsoft account in your browser. Umzug then goes on by itself.",
       "readOnly": "Umzug only asks to read. It changes nothing in your OneDrive.",
       "reopen": "Open the Browser Again",
-      "waiting": "Umzug is waiting for you to sign in…"
+      "waiting": "Umzug is waiting for you to sign in…",
+      "rclone": "Microsoft will ask whether “rclone” may read your files. rclone is the program inside Umzug that does the copying. Click “Accept” there."
     },
     "cancel": "Cancel",
     "close": "Close",
     "done": "“{label}” is connected.",
     "error": {
-      "notSetUp": "This version of Umzug cannot connect OneDrive yet. Download the latest version.",
       "unreachable": "Umzug cannot reach Microsoft. Check your internet connection and try again.",
       "certificate": "The connection to Microsoft is not safe. This often happens on public Wi-Fi, for example in a hotel. Try another network.",
       "business": "This is an account of a company, school or university. Umzug only copies from personal OneDrive accounts. Sign in with your personal Microsoft account.",
       "denied": "Microsoft refused the sign-in. Start again and allow Umzug access.",
       "expired": "Signing in took too long. Start again.",
-      "failed": "That did not work. Try again."
+      "failed": "That did not work. Try again.",
+      "busy": "Another sign-in is already running. Close it and try again.",
+      "unavailable": "Umzug is not ready yet. Wait a moment and try again."
     },
     "retry": "Try Again"
   },

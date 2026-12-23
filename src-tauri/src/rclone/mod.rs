@@ -3,6 +3,7 @@
 //! each one checked by the [`allowlist`] first.
 
 pub mod allowlist;
+pub mod login;
 mod client;
 mod daemon;
 pub mod redact;

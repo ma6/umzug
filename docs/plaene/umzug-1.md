@@ -130,19 +130,33 @@ download=true`, damit umbenannte Dateien ihr Gegenstück finden.
 
 - Nur private Microsoft-Konten. Wer sich mit einem Firmenkonto anmeldet,
   bekommt einen verständlichen Hinweis, dass das nicht unterstützt wird.
-- **Eigene App-Registrierung „Umzug“** bei Microsoft (öffentlicher Client,
-  PKCE, Loopback-Redirect), nicht die Client-ID von rclone. Gründe: eigene
-  Rechte, eigener Name im Zustimmungsdialog, kein geteiltes Kontingent.
+- **Anmeldung über rclones eigene App-Registrierung** (Entscheidung vom
+  23.12.2026). Ursprünglich war eine eigene Registrierung „Umzug“ geplant,
+  aber sie ließ sich mit einem privaten Microsoft-Konto nicht anlegen
+  (dafür braucht es ein Verzeichnis, also ein Azure-Konto). Martin hat
+  sich deshalb für rclones Registrierung entschieden und nimmt bewusst in
+  Kauf:
+  - Im Zustimmungsdialog steht „rclone“. Die App erklärt das vorher.
+  - Das Kontingent bei Microsoft teilt sich Umzug mit allen
+    rclone-Nutzenden.
+  - Das rclone-Team kann die ID ändern.
+  Derselbe Weg (`rclone/login.rs`) taugt für Google Drive, Dropbox und
+  andere Anbieter ohne eigene Registrierung (#19, #20). Wichtig ist, das
+  in README und App ordentlich zu erklären.
 - Getrennte Rechte je Rolle: Als Quelle nur `Files.Read.All
   offline_access`, damit „Quelle nur lesen“ auch vom Token erzwungen wird.
   Als Ziel (#23) eine eigene Zustimmung zu `Files.ReadWrite.All`, als
   eigener Token im Schlüsselbund.
 - **Umsetzung in #7** (`src-tauri/src/onedrive.rs`):
-  - OAuth im Rust-Kern statt `rclone authorize`: PKCE (S256), Antwort an
-    `http://localhost:<freier Port>`, Autorität `consumers`.
+  - Erst gebaut als OAuth im Rust-Kern mit eigener Client-ID (PKCE).
+    Seit dem 23.12. führt rclone die Anmeldung über seine
+    Konfigurationsfragen selbst durch. Umzug steuert sie über die rc-API
+    (`config/create`, `config/update` mit `continue`,
+    `config/oauthstatus`, `config/oauthstop`; Allowlist-Erweiterung von
+    Martin freigegeben). Der Mandant ist `consumers`.
   - Firmenkonten scheitern schon bei Microsoft; was durchkommt, prüft
     `/me/drive` (`driveType` muss `personal` sein).
-  - rclone bekommt `client_id`, `drive_id`, `drive_type`, das Token sowie
+  - rclone bekommt `drive_id`, `drive_type`, das Token sowie
     `access_scopes` (nur lesen) und `tenant = consumers`. Die Rückfrage
     von `config/create` (Befund aus #3) stört damit nicht mehr: Das Konto
     ist vollständig, bevor rclone fragen würde.
@@ -349,7 +363,7 @@ gedacht ist. Die Tickets bleiben offen, damit die Ideen nicht verloren gehen.
 | Ticket | Titel |
 |---|---|
 | [#19](https://github.com/ma6/umzug/issues/19) | Dropbox verbinden |
-| [#20](https://github.com/ma6/umzug/issues/20) | Google Drive mit geführter eigener Client-ID |
+| [#20](https://github.com/ma6/umzug/issues/20) | Google Drive über rclones Anmeldung |
 | [#21](https://github.com/ma6/umzug/issues/21) | Google-Dokumente umwandeln |
 | [#22](https://github.com/ma6/umzug/issues/22) | WebDAV allgemein verbinden |
 | [#24](https://github.com/ma6/umzug/issues/24) | Weitere rclone-Anbieter auf Nachfrage |

@@ -53,8 +53,9 @@ Windows, Linux and Intel Macs are planned.
 | Nextcloud (your own server or a provider) | planned next | available |
 | A folder on your Mac | available | available |
 
-OneDrive for work or school (Business, SharePoint) is not supported. Other
-providers are not planned.
+OneDrive for work or school (Business, SharePoint) is not supported.
+Google Drive and Dropbox may follow later; they would sign in the same way,
+through rclone (see [How signing in works](#how-signing-in-works)).
 
 **iCloud Drive** has no open interface for other apps. The only way is
 through the iCloud Drive folder on your Mac, used as a folder on your Mac
@@ -111,11 +112,12 @@ runs straight from the `.dmg`, drag it to Applications first.
 
 1. In the main window, click **Connect OneDrive…**.
 2. Your browser opens Microsoft’s sign-in. Sign in with your personal
-   Microsoft account and allow Umzug to read your files. Umzug continues by
-   itself and lists the account.
+   Microsoft account. Microsoft asks whether **rclone** may read your
+   files: click **Accept**. Umzug continues by itself and lists the
+   account.
 
-You never type your password into Umzug. Microsoft gives Umzug a sign-in
-token, which goes straight into your macOS keychain. Umzug only asks to
+You never type your password into Umzug. Microsoft gives a sign-in token,
+which goes straight into your macOS keychain. Umzug only asks to
 **read** your files: even Microsoft would refuse if it tried to change,
 move or delete anything in your OneDrive. You can revoke the access at
 [account.live.com/consent/Manage](https://account.live.com/consent/Manage).
@@ -126,6 +128,21 @@ Only personal Microsoft accounts work (Outlook.com, Hotmail, Live, or the
 address you use for Microsoft 365 Family or Personal). An account of a
 company, school or university (OneDrive for Business, SharePoint) is not
 supported; Umzug says so after the sign-in.
+
+#### How signing in works
+
+Umzug copies with [rclone](https://rclone.org), which is built in. For
+OneDrive, the sign-in also runs through rclone, using rclone’s own
+registration with Microsoft. That is why Microsoft asks about “rclone” and
+not about “Umzug”. What this means for you:
+
+- rclone’s sign-in page runs on your own Mac
+  (`http://127.0.0.1:53682`) while you sign in, and stops afterwards.
+  Nothing goes to rclone’s makers or to any server of Umzug.
+- Umzug asks only to read. Microsoft shows the same list of permissions
+  you agree to.
+- Microsoft counts all rclone users together. With very large moves,
+  Microsoft may slow the copy down; Umzug then waits and goes on by itself.
 
 ### Connect a Nextcloud
 
@@ -242,9 +259,10 @@ has to be downloaded during the move, which is slow and may fail.
 - Umzug talks only to the providers you connect and, for updates, to
   GitHub. To connect a Nextcloud, it asks your Nextcloud who you are, how
   much space you have and which file names it allows. To connect OneDrive,
-  you sign in at Microsoft in your browser, which sends you back to Umzug
-  on your own Mac (`http://localhost`); Umzug then asks Microsoft for your
-  name, address and which OneDrive it is.
+  you sign in at Microsoft in your browser through rclone’s registration,
+  which sends you back to the built-in rclone on your own Mac
+  (`http://localhost:53682`); Umzug then asks Microsoft for your name,
+  address and which OneDrive it is.
 - At launch, it asks GitHub whether there is a new version
   (`latest.json` of the newest release). Nothing about you is sent. Turn it
   off under **Settings → Updates**. Updates are signed; Umzug installs only

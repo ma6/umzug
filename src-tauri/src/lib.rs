@@ -669,10 +669,10 @@ fn copy_status(copying: State<'_, CopyState>) -> Option<CopyStatus> {
     copying.0.lock().expect("copy lock").as_ref().map(|(run, _, progress)| CopyStatus { run: run.clone(), progress: progress.clone() })
 }
 
-/// The OneDrive login running in the browser, if any: its page and the
-/// flag that cancels it. The verifier stays in the login thread.
+/// The OneDrive login running in the browser, if any: its page (once
+/// rclone listens) and the flag that cancels it.
 #[derive(Default)]
-struct OneDriveLogin(Mutex<Option<(String, Arc<std::sync::atomic::AtomicBool>)>>);
+struct OneDriveLogin(Mutex<Option<(Option<String>, Arc<std::sync::atomic::AtomicBool>)>>);
 
 const ONEDRIVE_EVENT: &str = "onedrive://login";
 
@@ -680,14 +680,8 @@ fn od_error(error: onedrive::OdError) -> String {
     serde_json::to_value(error).ok().and_then(|v| v.as_str().map(str::to_owned)).unwrap_or_else(|| "failed".into())
 }
 
-/// Whether this build can connect OneDrive (it has an app registration).
-#[tauri::command]
-fn onedrive_available() -> bool {
-    onedrive::Endpoints::microsoft().is_some()
-}
-
-/// Opens Microsoft's login in the browser and waits in the background
-/// until the person comes back to this Mac. The end comes as an
+/// Starts the OneDrive login: rclone listens for the browser's return and
+/// Umzug opens Microsoft's page in the browser. The end comes as an
 /// `onedrive://login` event. `lang` is the language of the page the
 /// browser shows at the end.
 #[tauri::command]
@@ -695,38 +689,34 @@ async fn onedrive_login_start(app: AppHandle, lang: String) -> Result<(), String
     use std::sync::atomic::{AtomicBool, Ordering};
     use tauri::Emitter;
     use tauri_plugin_opener::OpenerExt;
-    let endpoints = onedrive::Endpoints::microsoft().ok_or_else(|| od_error(onedrive::OdError::NotSetUp))?;
     let accounts = accounts_of(&app.state::<AccountsState>())?;
-    let rclone = app.state::<RcloneState>().get().ok();
-    let login = {
-        let endpoints = endpoints.clone();
-        blocking(move || onedrive::start(&endpoints).map_err(od_error)).await?
-    };
+    let rclone = app.state::<RcloneState>().get().map_err(|_| "unavailable".to_owned())?;
     let cancel = Arc::new(AtomicBool::new(false));
-    let previous = app.state::<OneDriveLogin>().0.lock().expect("login lock").replace((login.page.clone(), Arc::clone(&cancel)));
+    let previous = app.state::<OneDriveLogin>().0.lock().expect("login lock").replace((None, Arc::clone(&cancel)));
     if let Some((_, flag)) = previous {
         flag.store(true, Ordering::Relaxed);
     }
-    app.opener().open_url(&login.page, None::<&str>).map_err(|_| "failed".to_owned())?;
 
     let handle = app.clone();
     std::thread::spawn(move || {
-        let end = onedrive::wait(&login, &cancel, onedrive::LOGIN_DEADLINE, &lang)
-            .and_then(|code| onedrive::exchange(&endpoints, &login, &code))
+        let spec = onedrive::login_spec(&lang);
+        let mut open = |page: &str| {
+            if let Some(login) = handle.state::<OneDriveLogin>().0.lock().expect("login lock").as_mut()
+                && Arc::ptr_eq(&login.1, &cancel)
+            {
+                login.0 = Some(page.to_owned());
+            }
+            let _ = handle.opener().open_url(page, None::<&str>);
+        };
+        let end = rclone::login::run(&rclone, &spec, &cancel, onedrive::LOGIN_DEADLINE, &mut open)
+            .map_err(onedrive::OdError::from)
             .and_then(|token| {
-                let json = token.to_rclone();
-                if let Some(rclone) = &rclone {
-                    for secret in [&json, &token.access, &token.refresh] {
-                        rclone.redactor().add(secret.expose());
-                    }
-                }
-                let graph = onedrive::Graph::new(&endpoints, &token.access)?;
-                onedrive::describe(&graph).map(|info| (info, json))
+                let access = onedrive::Token::from_rclone(token.expose()).ok_or(onedrive::OdError::Failed)?.access;
+                let graph = onedrive::Graph::new(onedrive::GRAPH, &access)?;
+                onedrive::describe(&graph).map(|info| (info, token))
             })
             .map_err(od_error)
-            .and_then(|(info, json)| {
-                accounts.add_onedrive(&info, &endpoints.client_id, &json, rclone.as_deref()).map_err(place_error)
-            });
+            .and_then(|(info, token)| accounts.add_onedrive(&info, &token, Some(&rclone)).map_err(place_error));
         {
             let state = handle.state::<OneDriveLogin>();
             let mut current = state.0.lock().expect("login lock");
@@ -748,7 +738,7 @@ async fn onedrive_login_start(app: AppHandle, lang: String) -> Result<(), String
 #[tauri::command]
 fn onedrive_login_reopen(app: AppHandle) -> Result<(), String> {
     use tauri_plugin_opener::OpenerExt;
-    let page = app.state::<OneDriveLogin>().0.lock().expect("login lock").as_ref().map(|(page, _)| page.clone());
+    let page = app.state::<OneDriveLogin>().0.lock().expect("login lock").as_ref().and_then(|(page, _)| page.clone());
     let page = page.ok_or_else(|| "expired".to_owned())?;
     app.opener().open_url(&page, None::<&str>).map_err(|_| "failed".to_owned())
 }
@@ -849,7 +839,6 @@ pub fn run() {
             nextcloud_login_start,
             nextcloud_login_reopen,
             nextcloud_login_cancel,
-            onedrive_available,
             onedrive_login_start,
             onedrive_login_reopen,
             onedrive_login_cancel,

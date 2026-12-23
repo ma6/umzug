@@ -1,6 +1,7 @@
 // Connecting a personal OneDrive: sign in with Microsoft in the browser →
-// account in the list. Rust does the work (onedrive.rs, lib.rs) and ends a
-// login with an `onedrive://login` event; the token never reaches this side.
+// account in the list. rclone runs the login with its own app registration
+// (rclone/login.rs), Rust checks the drive (onedrive.rs) and ends a login
+// with an `onedrive://login` event; the token never reaches this side.
 
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
@@ -12,7 +13,7 @@ export type OneDrivePhase = { name: "idle" } | { name: "browser" } | { name: "fa
 
 type LoginEnd = { state: "done"; place: Place } | { state: "failed"; error: string };
 
-const ERRORS = ["notSetUp", "unreachable", "certificate", "business", "denied", "expired", "failed"] as const;
+const ERRORS = ["busy", "unavailable", "unreachable", "certificate", "business", "denied", "expired", "failed"] as const;
 
 export function oneDriveErrorText(error: unknown): string {
   const key = ERRORS.find((k) => k === error) ?? "failed";
@@ -21,13 +22,10 @@ export function oneDriveErrorText(error: unknown): string {
 
 class OneDriveConnect {
   phase = $state<OneDrivePhase>({ name: "idle" });
-  /** False in a build without an app registration at Microsoft. */
-  available = $state(false);
 
   /** Listens for the end of logins; call once from the main window. */
   listen(): () => void {
     if (!isTauri()) return () => {};
-    void invoke<boolean>("onedrive_available").then((yes) => (this.available = yes));
     const stop = listen<LoginEnd>("onedrive://login", ({ payload }) => void this.ended(payload));
     return () => void stop.then((f) => f());
   }

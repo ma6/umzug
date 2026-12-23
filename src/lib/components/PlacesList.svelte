@@ -87,12 +87,10 @@
 
   {#if connect.phase.name === "idle" && onedrive.phase.name === "idle"}
     <div class="places__actions">
-      {#if onedrive.available}
-        <button class="button button--primary" type="button" onclick={() => void onedrive.start()}>
-          {t("places.connectOneDrive")}
-        </button>
-      {/if}
-      <button class={["button", !onedrive.available && "button--primary"]} type="button" onclick={() => connect.open()}>
+      <button class="button button--primary" type="button" onclick={() => void onedrive.start()}>
+        {t("places.connectOneDrive")}
+      </button>
+      <button class="button" type="button" onclick={() => connect.open()}>
         {t("places.connectNextcloud")}
       </button>
       <button class="button" type="button" onclick={() => void places.addFolder()}>

@@ -13,6 +13,7 @@
     {#if phase.name === "browser"}
       <p>{t("onedrive.browser.message")}</p>
       <p class="text-secondary">{t("onedrive.browser.readOnly")}</p>
+      <p class="text-secondary">{t("onedrive.browser.rclone")}</p>
       <p class="text-secondary" aria-live="polite">{t("onedrive.browser.waiting")}</p>
       <div class="connect__actions">
         <button class="button" type="button" onclick={() => onedrive.reopen()}>{t("onedrive.browser.reopen")}</button>
