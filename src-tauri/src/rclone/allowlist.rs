@@ -420,6 +420,23 @@ mod tests {
     }
 
     #[test]
+    fn the_report_goes_to_the_destination_like_a_file() {
+        // report::put_in_dest: a local account for the run's folder, read
+        // only, and copyfile without replacing.
+        ok("config/create", json!({"name": "umzug_report", "type": "local", "parameters": {}, "opt": {"nonInteractive": true}}));
+        let mut roles = Roles::default();
+        roles.mark_source("umzug_report");
+        let put = json!({"srcFs": "umzug_report:/Users/x/Library/Application Support/com.martin-gude.umzug/runs/run-1", "srcRemote": "bericht.md",
+                         "dstFs": "umzug_nc:Aus OneDrive", "dstRemote": "Umzug-Bericht 2026-12-23 10-58.md", "_config": {"IgnoreExisting": true}});
+        assert_eq!(check("operations/copyfile", &put, &roles), Ok(()));
+        let mut replacing = put.clone();
+        replacing["_config"]["IgnoreExisting"] = json!(false);
+        assert!(check("operations/copyfile", &replacing, &roles).is_err(), "never replaces a file in the destination");
+        let back = json!({"srcFs": "umzug_nc:", "srcRemote": "a", "dstFs": "umzug_report:/x", "dstRemote": "a", "_config": {"IgnoreExisting": true}});
+        assert!(check("operations/copyfile", &back, &roles).is_err(), "the run's folder is never written by rclone");
+    }
+
+    #[test]
     fn a_login_runs_through_rclones_questions() {
         ok("config/oauthstatus", json!({}));
         ok("config/oauthstop", json!({}));

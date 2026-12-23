@@ -522,6 +522,12 @@ fn a_copy_names_each_file_that_failed() {
     assert_eq!(written.count(Status::Copied), 1);
     let md = std::fs::read_to_string(run.runs.file(&run.id, report::MARKDOWN).unwrap()).unwrap();
     assert!(md.contains("## Nicht kopiert (1)") && md.contains("`2 MB.bin`"), "{md}");
+
+    // The report goes into the destination folder too.
+    let name = report::dest_name(1_798_019_889);
+    report::put_in_dest(&run.rclone, &run.accounts, &run.runs, &run.id, &name).unwrap();
+    let (files, _) = listing(&run.rclone, &run.dst_fs);
+    assert!(files.contains_key(&format!("{name}.md")) && files.contains_key(&format!("{name}.csv")), "{:?}", files.keys().collect::<Vec<_>>());
 }
 
 #[test]

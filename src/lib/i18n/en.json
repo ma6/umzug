@@ -358,7 +358,9 @@
       "unreachable": "The check stopped: a location does not answer. Check your internet connection, then go on with “Continue Copying”.",
       "failed": "The check did not work. Go on with “Continue Copying” to try again."
     },
-    "toReport": "View Report"
+    "toReport": "View Report",
+    "reportInDest": "The report is also in the destination: {name}.md and .csv",
+    "reportInDestFailed": "Umzug could not put the report in the destination. Save it in the next step with “Save Report…”."
   },
   "time": {
     "lessMinute": "less than a minute",

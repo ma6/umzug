@@ -26,6 +26,10 @@ use std::path::{Path, PathBuf};
 pub const MARKDOWN: &str = "bericht.md";
 pub const CSV: &str = "bericht.csv";
 
+/// A short-lived rclone account for the run's folder, so the report can go
+/// to the destination with `copyfile` like any file. Only read.
+const REPORT_REMOTE: &str = "umzug_report";
+
 /// What became of a file. The keys are fixed: they are the CSV's `status`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -534,6 +538,53 @@ pub fn write(runs: &Runs, accounts: &Accounts, redactor: &Redactor, id: &str, la
     Ok(report)
 }
 
+/// The report's name in the destination, by local time:
+/// `Umzug-Bericht 2026-12-23 10-58`. No `:`, which not every provider
+/// allows; the time keeps it apart from an earlier report there.
+pub fn dest_name(seconds: u64) -> String {
+    format!("Umzug-Bericht {}", local_time(seconds).replace(':', "-"))
+}
+
+/// Copies the report of run `id` (as written by [`write`]) into the
+/// destination folder of the run as `<name>.md` and `<name>.csv`. Never
+/// replaces a file there (`IgnoreExisting`). The source is not touched.
+pub fn put_in_dest(rclone: &crate::rclone::Rclone, accounts: &Accounts, runs: &Runs, id: &str, name: &str) -> Result<(), ReportError> {
+    use serde_json::json;
+    let plan = runs.plan(id).map_err(|_| ReportError::MissingRun)?;
+    let dir = runs.file(id, MARKDOWN).map_err(|_| ReportError::MissingRun)?.parent().map(Path::to_path_buf).ok_or(ReportError::MissingRun)?;
+    let failed = |e: crate::rclone::RcError| {
+        eprintln!("report in destination: {e}");
+        ReportError::Failed
+    };
+    accounts.ensure_active(rclone, &plan.dest.account).map_err(|e| {
+        eprintln!("report in destination: {e}");
+        ReportError::Failed
+    })?;
+    let dst_fs = accounts.fs(&plan.dest.account, &plan.dest.folder).map_err(|_| ReportError::Failed)?;
+    rclone
+        .call("config/create", json!({ "name": REPORT_REMOTE, "type": "local", "parameters": {}, "opt": { "nonInteractive": true } }))
+        .map_err(failed)?;
+    rclone.mark_source(REPORT_REMOTE);
+    let src_fs = format!("{REPORT_REMOTE}:{}", dir.display());
+    let result = [(MARKDOWN, "md"), (CSV, "csv")].iter().try_for_each(|(file, ext)| {
+        rclone
+            .call(
+                "operations/copyfile",
+                json!({
+                    "srcFs": src_fs,
+                    "srcRemote": file,
+                    "dstFs": dst_fs,
+                    "dstRemote": format!("{name}.{ext}"),
+                    "_config": { "IgnoreExisting": true },
+                }),
+            )
+            .map(|_| ())
+            .map_err(failed)
+    });
+    let _ = rclone.call("config/delete", json!({ "name": REPORT_REMOTE }));
+    result
+}
+
 /// Saves the report where the person chose: `path` (Markdown) and the CSV
 /// with the same name next to it. An existing CSV is replaced only with
 /// `replace`. Returns both paths.
@@ -730,6 +781,14 @@ mod tests {
         assert_eq!(de.count(Status::Unchecked), 4, "6 files, 1 failed, 1 there; the skipped folder has no listed files here");
         assert!(markdown(&de, Lang::De).contains("Die Prüfung lief nicht bis zum Ende."));
         let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn names_the_report_in_the_destination_by_local_time() {
+        let name = dest_name(1_798_019_889);
+        assert!(name.starts_with("Umzug-Bericht 2026-12-2"), "{name}");
+        assert!(!name.contains(':'), "{name}");
+        assert_eq!(name.len(), "Umzug-Bericht 2026-12-23 10-58".len(), "{name}");
     }
 
     #[test]

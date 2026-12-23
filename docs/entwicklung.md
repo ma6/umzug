@@ -552,6 +552,14 @@ rclone, und lässt sich daher jederzeit neu bauen:
   daneben. Eine vorhandene CSV ersetzt es nur mit `replace` (sonst
   `csvExists`, die Oberfläche fragt), weil der Sichern-Dialog nur nach der
   `.md` fragt.
+- **Im Ziel:** Ist der Lauf fertig (nicht pausiert, kein Fehler), legt
+  `report::put_in_dest` beide Dateien als `Umzug-Bericht <Datum> <HH-MM>`
+  (Ortszeit des Endes, ohne `:`) in den Zielordner des Laufs. Dafür ein
+  vorläufiges lokales Konto `umzug_report` auf `runs/<id>/`, als Quelle
+  markiert, dann `operations/copyfile` mit `IgnoreExisting`, danach
+  `config/delete`. Keine Erweiterung der Allowlist (Test
+  `the_report_goes_to_the_destination_like_a_file`). Scheitert es, meldet
+  `copy://end` `reportInDestFailed`, der Lauf gilt trotzdem als fertig.
 
 ## Zugangsdaten
 

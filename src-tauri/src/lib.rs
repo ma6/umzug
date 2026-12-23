@@ -614,6 +614,10 @@ struct CopyEnd {
     /// What the check found, when it ran to the end.
     verified: Option<verify::Summary>,
     error: Option<String>,
+    /// The report's name in the destination folder (`.md` and `.csv`).
+    report_in_dest: Option<String>,
+    /// The report could not be put in the destination.
+    report_in_dest_failed: bool,
 }
 
 /// How often a run goes on by itself after rclone ended in the middle.
@@ -673,8 +677,8 @@ async fn copy_start(
             }
         };
         let end = match result {
-            Ok(run::Ended::Paused(failures)) => CopyEnd { run, paused: true, failures, verified: None, error: None },
-            Ok(run::Ended::Done { failures, verified }) => CopyEnd { run, paused: false, failures, verified: Some(verified.summary), error: None },
+            Ok(run::Ended::Paused(failures)) => CopyEnd { run, paused: true, failures, verified: None, error: None, report_in_dest: None, report_in_dest_failed: false },
+            Ok(run::Ended::Done { failures, verified }) => CopyEnd { run, paused: false, failures, verified: Some(verified.summary), error: None, report_in_dest: None, report_in_dest_failed: false },
             Err(error) => {
                 let failures = runs.read::<copy::Outcome>(&run, run::COPIED).map(|o| o.failures).unwrap_or_default();
                 let error = match error {
@@ -683,17 +687,28 @@ async fn copy_start(
                     run::GoError::Verify(e) => format!("verify.{}", key(e)),
                     run::GoError::Journal => "failed".to_owned(),
                 };
-                CopyEnd { run, paused: false, failures, verified: None, error: Some(error) }
+                CopyEnd { run, paused: false, failures, verified: None, error: Some(error), report_in_dest: None, report_in_dest_failed: false }
             }
         };
         if let Err(e) = accounts.sync_tokens(&rclone) {
             eprintln!("tokens: {e}");
         }
-        // The report, also when the check did not run to the end.
-        if !end.paused
-            && let Err(e) = report::write(&runs, &accounts, rclone.redactor(), &end.run, menu::Lang::parse(lang.as_deref().unwrap_or("en")))
-        {
-            eprintln!("{e}");
+        // The report, also when the check did not run to the end; when the
+        // move is done, also in the destination folder.
+        let mut end = end;
+        if !end.paused {
+            match report::write(&runs, &accounts, rclone.redactor(), &end.run, menu::Lang::parse(lang.as_deref().unwrap_or("en"))) {
+                Ok(_) if end.error.is_none() => {
+                    let finished = runs.state(&end.run).and_then(|s| s.finished).unwrap_or_else(run::now);
+                    let name = report::dest_name(finished);
+                    match report::put_in_dest(&rclone, &accounts, &runs, &end.run, &name) {
+                        Ok(()) => end.report_in_dest = Some(name),
+                        Err(_) => end.report_in_dest_failed = true,
+                    }
+                }
+                Ok(_) => {}
+                Err(e) => eprintln!("{e}"),
+            }
         }
         *app.state::<CopyState>().0.lock().expect("copy lock") = None;
         let _ = app.emit(COPY_END, end);

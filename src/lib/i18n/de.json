@@ -358,7 +358,9 @@
       "unreachable": "Die Prüfung wurde unterbrochen: Ein Speicherort antwortet nicht. Prüfe deine Internetverbindung und mach dann mit „Weitermachen“ weiter.",
       "failed": "Die Prüfung hat nicht geklappt. Mach mit „Weitermachen“ weiter, um es noch einmal zu versuchen."
     },
-    "toReport": "Zum Bericht"
+    "toReport": "Zum Bericht",
+    "reportInDest": "Der Bericht liegt auch im Ziel: {name}.md und .csv",
+    "reportInDestFailed": "Den Bericht konnte Umzug nicht ins Ziel legen. Sichere ihn im nächsten Schritt mit „Bericht sichern …“."
   },
   "time": {
     "lessMinute": "weniger als einer Minute",

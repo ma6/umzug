@@ -248,6 +248,10 @@ two files with the same name:
   `failed`, `differs`, `missing`, `unchecked`), reason, what to do, how it
   was checked. UTF-8, comma-separated.
 
+Umzug also puts both files into the destination folder of the move, named
+by the time the move ended (for example `Umzug-Bericht 2026-12-23 10-58.md`),
+so the report stays with your files. It never replaces a file there.
+
 The report contains the names of your files, but no passwords or sign-in
 tokens. A copy of the latest report of each move stays in Umzug’s data
 folder (`~/Library/Application Support/com.martin-gude.umzug/runs/`).
@@ -279,7 +283,8 @@ has to be downloaded during the move, which is slow and may fail.
   straight from one provider through your Mac to the other.
 - Passwords and sign-in tokens are stored only in your macOS keychain:
   never in files, logs, reports or command lines. Reports contain the
-  names of your files, nothing else about your accounts. There is no rclone
+  names of your files, nothing else about your accounts. A copy goes into
+  the destination folder, so your destination provider stores it too. There is no rclone
   configuration file at all; while Umzug runs, the built-in rclone keeps
   your accounts in memory only. When a provider renews your sign-in, the
   new token goes back to the keychain.

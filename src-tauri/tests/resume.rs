@@ -151,6 +151,19 @@ fn goes_on_after_rclone_was_killed_without_copying_twice() {
     let csv = std::fs::read_to_string(app.runs.file(&id, report::CSV).unwrap()).unwrap();
     assert_eq!(csv.matches(",copied,").count(), 8, "{csv}");
     assert!(app.runs.file(&id, report::MARKDOWN).unwrap().exists());
+
+    // And it goes into the destination folder, never replacing a file.
+    let name = report::dest_name(1_798_019_889);
+    report::put_in_dest(&app.rclone, &app.accounts, &app.runs, &id, &name).unwrap();
+    let in_dest = tmp.0.join("ziel").join(format!("{name}.md"));
+    assert_eq!(std::fs::read(&in_dest).unwrap(), std::fs::read(app.runs.file(&id, report::MARKDOWN).unwrap()).unwrap());
+    assert!(tmp.0.join("ziel").join(format!("{name}.csv")).exists());
+    std::fs::write(&in_dest, "meins").unwrap();
+    report::put_in_dest(&app.rclone, &app.accounts, &app.runs, &id, &name).unwrap();
+    assert_eq!(std::fs::read_to_string(&in_dest).unwrap(), "meins", "a file in the destination is kept");
+    let remotes = app.rclone.call("config/listremotes", json!({})).unwrap();
+    assert!(!remotes.to_string().contains("umzug_report"), "{remotes}");
+    assert_eq!(common::snapshot(&tmp.0.join("quelle")), before);
 }
 
 #[test]

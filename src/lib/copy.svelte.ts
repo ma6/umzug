@@ -31,7 +31,15 @@ export type Summary = {
   failed: number;
   sizeOnly: number;
 };
-type CopyEnd = { run: string; paused: boolean; failures: Failure[]; verified: Summary | null; error: string | null };
+type CopyEnd = {
+  run: string;
+  paused: boolean;
+  failures: Failure[];
+  verified: Summary | null;
+  error: string | null;
+  reportInDest: string | null;
+  reportInDestFailed: boolean;
+};
 type CopyStatus = { run: string; progress: Progress | null };
 
 const ERRORS = ["busy", "account", "missingJob", "unavailable", "interrupted"] as const;
@@ -81,6 +89,8 @@ class CopyState {
   progress = $state<Progress | null>(null);
   failures = $state<Failure[]>([]);
   verified = $state<Summary | null>(null);
+  /** The report's name in the destination folder, or false if it could not be put there. */
+  reportInDest = $state<string | false | null>(null);
   error = $state<string | null>(null);
   #listening = false;
 
@@ -107,6 +117,7 @@ class CopyState {
       this.failures = [];
     }
     this.verified = null;
+    this.reportInDest = null;
     this.run = run;
     this.error = null;
     try {
@@ -128,6 +139,7 @@ class CopyState {
     if (end.run !== this.run) return;
     this.failures = end.failures;
     this.verified = end.verified;
+    this.reportInDest = end.reportInDest ?? (end.reportInDestFailed ? false : null);
     if (end.error) {
       this.status = "idle";
       this.error = copyErrorText(end.error);

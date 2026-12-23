@@ -72,6 +72,11 @@
           {#if copying.verified}
             <p class={problems(copying.verified) > 0 ? "copy__error" : ""}>{verifiedText(copying.verified)}</p>
           {/if}
+          {#if copying.reportInDest}
+            <p>{t("copy.reportInDest", { name: copying.reportInDest })}</p>
+          {:else if copying.reportInDest === false}
+            <p class="copy__notice">{t("copy.reportInDestFailed")}</p>
+          {/if}
         {/if}
       </div>
       {#if running}
