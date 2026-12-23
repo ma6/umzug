@@ -535,8 +535,10 @@ rclone, und lässt sich daher jederzeit neu bauen:
 - **Texte** de/en in Rust (`menu::Lang`), weil der Bericht auch ohne Fenster
   entsteht. `copy_start` bekommt dafür `lang`.
 - **Markdown:** Von, Nach, Zeitraum (Ortszeit über `libc::localtime_r`),
-  Prüfstufe, Zahlen, dann je Problemart und für Übersprungenes höchstens
-  1000 Einträge. Pfade in Backticks, lang genug für Backticks im Namen.
+  Prüfstufe, Zahlen, dann jede Datei außer denen, die schon da waren
+  (die zählt nur die Zusammenfassung, die CSV listet sie): Probleme zuerst,
+  dann Übersprungenes, nicht Geprüftes und Kopiertes. Ohne Obergrenze.
+  Pfade in Backticks, lang genug für Backticks im Namen.
 - **CSV:** BOM, Komma, CRLF, RFC-4180-Anführungszeichen, Datum ISO 8601
   UTC. Felder mit `=`, `+`, `-`, `@`, Tab oder CR am Anfang bekommen ein
   `'` davor (keine Formeln in Tabellen).

@@ -240,8 +240,8 @@ full. Make space, then start the move again.”
 Click **Save Report…** to keep it, for example in Documents. Umzug saves
 two files with the same name:
 
-- `Umzug-Bericht 2026-12-23.md`: the report to read, with the problems and
-  what was skipped.
+- `Umzug-Bericht 2026-12-23.md`: the report to read: the problems first,
+  then what was skipped and every file that was copied.
 - `Umzug-Bericht 2026-12-23.csv`: every file in one row, for Numbers or
   Excel. Columns: source path, destination path, size in bytes, date
   changed (ISO 8601, UTC), status (`copied`, `existing`, `skipped`,

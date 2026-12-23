@@ -2,8 +2,9 @@
 //! Built from the run journal (`runs/<id>/`), never from rclone directly,
 //! so it can be built again at any time. Two forms:
 //!
-//! - **Markdown** (`bericht.md`) for people: the numbers, then the problems
-//!   and what was skipped, each with what to do.
+//! - **Markdown** (`bericht.md`) for people: the numbers, then every file
+//!   but those already there: problems first, each with what to do, then
+//!   what was skipped and what was copied.
 //! - **CSV** (`bericht.csv`) with every file, for a spreadsheet: UTF-8 with
 //!   BOM, comma (RFC 4180), dates in ISO 8601 (UTC).
 //!
@@ -24,9 +25,6 @@ use std::path::{Path, PathBuf};
 
 pub const MARKDOWN: &str = "bericht.md";
 pub const CSV: &str = "bericht.csv";
-
-/// Entries per list in the Markdown; the CSV has all.
-const MARKDOWN_ITEMS: usize = 1000;
 
 /// What became of a file. The keys are fixed: they are the CSV's `status`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize)]
@@ -143,7 +141,6 @@ struct Texts {
     not_checked: &'static str,
     status: [&'static str; 7],
     status_hint: [&'static str; 7],
-    more: &'static str,
     csv_note: &'static str,
     no_secrets: &'static str,
     // Reasons and what to do.
@@ -180,8 +177,7 @@ fn texts(lang: Lang) -> Texts {
                 "",
                 "",
             ],
-            more: "und {n} weitere, alle stehen in der CSV-Datei",
-            csv_note: "Die vollständige Liste aller Dateien steht in der CSV-Datei mit demselben Namen.",
+            csv_note: "Alle Dateien, auch die, die schon da waren, stehen als Tabelle in der CSV-Datei mit demselben Namen.",
             no_secrets: "Der Bericht enthält die Namen deiner Dateien, aber keine Passwörter.",
             groups: [
                 ("Im Ziel gibt es schon eine andere Datei mit diesem Namen.", "Sie ist geblieben, wie in der Vorschau gewählt. Willst du sie ersetzen, starte den Umzug noch einmal und wähle „Überschreiben“."),
@@ -219,8 +215,7 @@ fn texts(lang: Lang) -> Texts {
                 "",
                 "",
             ],
-            more: "and {n} more, all of them are in the CSV file",
-            csv_note: "The full list of all files is in the CSV file with the same name.",
+            csv_note: "All files, also those that were already there, are in the CSV file with the same name, as a table.",
             no_secrets: "The report contains the names of your files, but no passwords.",
             groups: [
                 ("The destination has a different file with this name.", "It was kept, as chosen in the preview. To replace it, start the move again and choose “Overwrite”."),
@@ -458,15 +453,19 @@ pub fn markdown(report: &Report, lang: Lang) -> String {
         }
     }
     for (i, status) in Status::ALL.iter().enumerate() {
-        if !status.is_problem() && *status != Status::Skipped {
+        // Files that were there already are only counted (CSV has them).
+        if *status == Status::Existing {
             continue;
         }
         let lines: Vec<&Line> = report.lines.iter().filter(|l| l.status == *status).collect();
         if lines.is_empty() {
             continue;
         }
-        out.push_str(&format!("\n## {} ({})\n\n{}\n\n", t.status[i], lines.len(), t.status_hint[i]));
-        for line in lines.iter().take(MARKDOWN_ITEMS) {
+        out.push_str(&format!("\n## {} ({})\n\n", t.status[i], lines.len()));
+        if !t.status_hint[i].is_empty() {
+            out.push_str(&format!("{}\n\n", t.status_hint[i]));
+        }
+        for line in &lines {
             out.push_str(&format!("- {}", code(&line.source)));
             if line.dest != line.source {
                 out.push_str(&format!(" → {}", code(&line.dest)));
@@ -481,9 +480,6 @@ pub fn markdown(report: &Report, lang: Lang) -> String {
                 out.push_str(&format!("  \n  **→** {}", line.advice));
             }
             out.push('\n');
-        }
-        if lines.len() > MARKDOWN_ITEMS {
-            out.push_str(&format!("- … {}\n", t.more.replace("{n}", &(lines.len() - MARKDOWN_ITEMS).to_string())));
         }
     }
     if report.unlisted > 0 {
@@ -616,13 +612,14 @@ mod tests {
     }
 
     #[test]
-    fn lists_problems_first_and_cuts_long_lists() {
-        let mut lines: Vec<Line> = (0..MARKDOWN_ITEMS + 5).map(|i| line(&format!("ok {i}"), Status::Copied)).collect();
+    fn lists_problems_first_then_every_copied_file() {
+        let mut lines: Vec<Line> = (0..1005).map(|i| line(&format!("ok {i}"), Status::Copied)).collect();
         let mut bad = line("a`b.txt", Status::Failed);
         bad.reason = "413".into();
         bad.advice = "Teile sie auf.".into();
         lines.push(bad);
-        lines.extend((0..MARKDOWN_ITEMS + 5).map(|i| line(&format!("weg {i}"), Status::Skipped)));
+        lines.extend((0..3).map(|i| line(&format!("weg {i}"), Status::Skipped)));
+        lines.push(line("alt", Status::Existing));
         let mut r = report(lines);
         r.lines.sort_by(|a, b| (a.status, &a.source).cmp(&(b.status, &b.source)));
         let text = markdown(&r, Lang::De);
@@ -632,8 +629,9 @@ mod tests {
         assert!(text.find("## Nicht kopiert").unwrap() < text.find("## Übersprungen").unwrap());
         assert!(text.contains("- ``a`b.txt``"), "a backtick in a name");
         assert!(text.contains("**→** Teile sie auf."));
-        assert!(text.contains("und 5 weitere"));
-        assert!(!text.contains("ok 1\n"), "copied files are only counted");
+        assert!(text.find("## Übersprungen").unwrap() < text.find("## Kopiert und geprüft (1005)").unwrap());
+        assert!(text.contains("- `ok 1004`, 3 B\n"), "every copied file is listed");
+        assert!(text.contains("- War schon da: 1") && !text.contains("`alt`"), "files already there are only counted");
         assert!(text.contains("keine Passwörter"));
     }
 
