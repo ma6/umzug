@@ -105,7 +105,7 @@ src-tauri/               Rust-Kern
   src/menu.rs            natives Menü, übersetzt
   src/http.rs            HTTP-Client für eigene Aufrufe (Zertifikate von macOS)
   src/nextcloud.rs       Nextcloud finden, Login Flow v2, Konto und Regeln abfragen
-  src/onedrive.rs        OneDrive: OAuth mit PKCE, Token, Graph nur lesend
+  src/onedrive.rs        OneDrive: Anmeldung über rclone, Graph nur lesend
   src/run.rs             Lauf: Plan prüfen, Journal in runs/<id>/ (state.json), Ordner auflisten, run::go (fortsetzen)
   src/preview.rs         Vorschau: beide Seiten lesen, Namensregeln, Umbenennen, Auftrag
   src/copy.rs            Kopieren: Auftrag ausführen, Fortschritt, Pause, Warten aufs Netz

@@ -32,9 +32,6 @@ reqwest = { version = "0.13", default-features = false, features = ["blocking", 
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
 rustls-platform-verifier = "0.7"
 url = "2"
-# OneDrive login (onedrive.rs): SHA-256 and random numbers for PKCE.
-# Already in the tree through rustls.
-ring = { version = "0.17", default-features = false }
 # Names in NFC for comparing (preview.rs). Already in the tree through url.
 icu_normalizer = { version = "2", default-features = false, features = ["compiled_data"] }
 # Local time in the report (report.rs). Already in the tree.

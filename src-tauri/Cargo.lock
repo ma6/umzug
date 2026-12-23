@@ -4143,7 +4143,6 @@ dependencies = [
  "objc2-app-kit",
  "objc2-foundation",
  "reqwest",
- "ring",
  "rustls",
  "rustls-platform-verifier",
  "security-framework",
