@@ -18,6 +18,9 @@ pub const SETTINGS_ID: &str = "settings";
 /// Our own About window: the standard panel cannot show the licence texts.
 pub const ABOUT_ID: &str = "about";
 pub const CLOSE_WINDOW_ID: &str = "close-window";
+/// Not the predefined item: that one quits at once, without the app being
+/// asked, so Umzug could not ask first while a move copies.
+pub const QUIT_ID: &str = "quit";
 
 /// Supported UI languages. Anything else falls back to English.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -119,6 +122,7 @@ pub fn build<R: Runtime>(app: &AppHandle<R>, lang: Lang) -> tauri::Result<Menu<R
     let about = MenuItem::with_id(app, ABOUT_ID, &l.about, true, None::<&str>)?;
     // Not the predefined item, so the app decides what ⌘W closes.
     let close_window = MenuItem::with_id(app, CLOSE_WINDOW_ID, l.close_window, true, Some("CmdOrCtrl+W"))?;
+    let quit = MenuItem::with_id(app, QUIT_ID, &l.quit, true, Some("CmdOrCtrl+Q"))?;
 
     let edit = Submenu::with_items(
         app,
@@ -169,7 +173,7 @@ pub fn build<R: Runtime>(app: &AppHandle<R>, lang: Lang) -> tauri::Result<Menu<R
                 &PredefinedMenuItem::hide_others(app, Some(l.hide_others))?,
                 &PredefinedMenuItem::show_all(app, Some(l.show_all))?,
                 &PredefinedMenuItem::separator(app)?,
-                &PredefinedMenuItem::quit(app, Some(&l.quit))?,
+                &quit,
             ],
         )?;
         let file = Submenu::with_items(app, l.file, true, &[&close_window])?;
@@ -188,7 +192,7 @@ pub fn build<R: Runtime>(app: &AppHandle<R>, lang: Lang) -> tauri::Result<Menu<R
                 &settings,
                 &about,
                 &PredefinedMenuItem::separator(app)?,
-                &PredefinedMenuItem::quit(app, Some(&l.quit))?,
+                &quit,
             ],
         )?;
         Menu::with_items(app, &[&first, &edit, &view, &window])

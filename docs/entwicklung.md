@@ -584,9 +584,11 @@ rclone, und lässt sich daher jederzeit neu bauen:
   passen sie direkt). `objc2`, `objc2-foundation` und `objc2-app-kit` sind
   dafür direkte Abhängigkeiten, schon im Baum durch Tauri. Der Picker wird
   bis zum nächsten gehalten (AppKit hält ihn nicht selbst).
-- **Beenden während des Kopierens:** `RunEvent::ExitRequested` hält ⌘Q an,
-  solange `CopyState` einen Lauf hat, und schickt `app://quit-requested`
-  ans Hauptfenster; die rote Taste hält `onCloseRequested` an. Beides fragt
+- **Beenden während des Kopierens:** ⌘Q und „Beenden“ im Menü sind ein
+  eigener Menüpunkt (`menu::QUIT_ID`), denn der vorgegebene beendet sofort,
+  ohne `ExitRequested`. Solange `CopyState` einen Lauf hat, schickt er
+  `app://quit-requested` ans Hauptfenster (ebenso `RunEvent::ExitRequested`
+  für andere Wege); die rote Taste hält `onCloseRequested` an. Beides fragt
   (`quit.svelte.ts`). „Pausieren und beenden“: `copy_pause`, bis 5 s auf
   `copy://end` warten, dann `app_quit` (setzt `QuitAllowed`, `app.exit(0)`).
   Der Updater fragt ebenso (`updater.busy`) und pausiert vor dem Neustart.

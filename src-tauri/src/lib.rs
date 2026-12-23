@@ -842,6 +842,29 @@ async fn report_share(
 #[derive(Default)]
 struct QuitAllowed(std::sync::atomic::AtomicBool);
 
+/// True while a move copies and the interface has not paused it yet.
+fn must_ask(app: &AppHandle) -> bool {
+    let copying = app.state::<CopyState>().0.lock().expect("copy lock").is_some();
+    let allowed = app.state::<QuitAllowed>().0.load(std::sync::atomic::Ordering::Relaxed);
+    copying && !allowed && app.get_webview_window("main").is_some()
+}
+
+/// The main window asks, then pauses and calls `app_quit`.
+fn ask_to_quit(app: &AppHandle) {
+    use tauri::Emitter;
+    let _ = app.emit_to("main", "app://quit-requested", ());
+}
+
+/// ⌘Q and the menu's Quit: ask first while a move copies. The predefined
+/// Quit item would end the app at once, without `ExitRequested`.
+fn quit_or_ask(app: &AppHandle) {
+    if must_ask(app) {
+        ask_to_quit(app)
+    } else {
+        app.exit(0)
+    }
+}
+
 /// Quits after the interface paused the move (see `app://quit-requested`).
 #[tauri::command]
 fn app_quit(app: AppHandle, allowed: State<'_, QuitAllowed>) {
@@ -1020,6 +1043,8 @@ pub fn run() {
                 if app.emit_to("main", "menu://open-about", ()).is_err() {
                     let _ = show_about(app, None);
                 }
+            } else if event.id() == menu::QUIT_ID {
+                quit_or_ask(app);
             } else if event.id() == menu::CLOSE_WINDOW_ID {
                 let windows = app.webview_windows();
                 if let Some(window) = windows.values().find(|w| w.is_focused().unwrap_or(false)) {
@@ -1063,14 +1088,11 @@ pub fn run() {
         .expect("error while building tauri application")
         .run(|app, event| {
             // Quitting while a move copies asks first (the main window does).
-            if let RunEvent::ExitRequested { api, .. } = &event {
-                use tauri::Emitter;
-                let copying = app.state::<CopyState>().0.lock().expect("copy lock").is_some();
-                let allowed = app.state::<QuitAllowed>().0.load(std::sync::atomic::Ordering::Relaxed);
-                if copying && !allowed && app.get_webview_window("main").is_some() {
-                    api.prevent_exit();
-                    let _ = app.emit_to("main", "app://quit-requested", ());
-                }
+            if let RunEvent::ExitRequested { api, .. } = &event
+                && must_ask(app)
+            {
+                api.prevent_exit();
+                ask_to_quit(app);
             }
             if let RunEvent::Exit = event {
                 sync_tokens(app);
