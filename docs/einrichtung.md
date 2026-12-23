@@ -63,18 +63,18 @@ gh label create später --color C5DEF5 --description "bewusst zurückgestellt"
 
 Ausführlich in [build.md](build.md):
 
-- [ ] Zertifikat „Apple Development“ im Schlüsselbund (kostenlos, eine
+- [x] Zertifikat „Apple Development“ im Schlüsselbund (kostenlos, eine
       Apple-ID reicht; vorhandenes aus anderen Apps kann bleiben)
-- [ ] Update-Schlüssel erzeugen und in den Schlüsselbund legen (jede Zeile
+- [x] Update-Schlüssel erzeugen und in den Schlüsselbund legen (jede Zeile
       einzeln, fragt nach dem Passwort):
       ```sh
       npm run tauri signer generate -- -w ~/.tauri/<slug>.key
       security add-generic-password -U -a "$USER" -s <slug>-updater-key -w "$(cat ~/.tauri/<slug>.key)"
       security add-generic-password -U -a "$USER" -s <slug>-updater-password -w
       ```
-- [ ] Inhalt von `~/.tauri/<slug>.key.pub` in `tauri.conf.json` unter
+- [x] Inhalt von `~/.tauri/<slug>.key.pub` in `tauri.conf.json` unter
       `plugins.updater.pubkey` statt `REPLACE_WITH_UPDATER_PUBKEY`
-- [ ] Schlüssel und Passwort im Passwortmanager sichern, dann
+- [x] Schlüssel und Passwort im Passwortmanager sichern, dann
       `~/.tauri/<slug>.key` löschen
 - [ ] Homebrew: Der Cask landet beim ersten Release in `ma6/homebrew-tap`
       (`scripts/update-cask.sh`); `zap`-Pfade im Template prüfen
