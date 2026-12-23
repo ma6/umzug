@@ -20,6 +20,7 @@ export type Line = {
   reason: string;
   advice: string;
   method: string;
+  detail: string;
 };
 export type Group = { status: Status; count: number; items: Line[] };
 export type ReportView = {

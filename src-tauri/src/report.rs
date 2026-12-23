@@ -81,12 +81,15 @@ pub struct Line {
     /// Seconds since 1970 in the source; 0 if unknown.
     pub mtime: i64,
     pub status: Status,
-    /// Why, in words (redacted); empty when there is nothing to say.
+    /// Why, in plain words; empty when there is nothing to say.
     pub reason: String,
     /// What to do; empty when nothing is to do.
     pub advice: String,
     /// How it was checked: `size` or a checksum kind.
     pub method: String,
+    /// rclone's own error text (redacted), for someone helping; only in
+    /// the CSV.
+    pub detail: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -149,12 +152,8 @@ struct Texts {
     no_secrets: &'static str,
     // Reasons and what to do.
     groups: [(&'static str, &'static str); 10],
-    too_large: &'static str,
-    full: &'static str,
-    locked: &'static str,
-    denied: &'static str,
-    offline: &'static str,
-    again: &'static str,
+    /// Why a file could not be copied and what to do, by `Kind`.
+    failures: [(&'static str, &'static str); 7],
     differs: &'static str,
     missing: &'static str,
     unchecked: &'static str,
@@ -195,12 +194,15 @@ fn texts(lang: Lang) -> Texts {
                 ("Das ist ein OneNote-Notizbuch. OneDrive gibt es nicht als Datei heraus.", "Öffne das Notizbuch in OneNote und exportiere es, oder lass es in OneDrive."),
                 ("Diesen Ordner hat jemand mit dir geteilt. Du hast in der Vorschau gewählt, ihn wegzulassen.", "Willst du ihn doch kopieren, starte den Umzug noch einmal und wähle „Mitkopieren“."),
             ],
-            too_large: "Die Datei ist größer, als dein Anbieter erlaubt. Teile sie auf oder lege sie anders ab.",
-            full: "Das Ziel ist voll. Schaffe Platz und starte den Umzug dann noch einmal.",
-            locked: "Die Datei war im Ziel gerade gesperrt. Starte den Umzug noch einmal.",
-            denied: "Der Anbieter hat den Zugriff verweigert. Verbinde den Speicherort neu und starte den Umzug dann noch einmal.",
-            offline: "Die Verbindung ist abgebrochen. Prüfe dein Internet und starte den Umzug dann noch einmal.",
-            again: "Starte den Umzug noch einmal. Umzug versucht dann nur diese Datei.",
+            failures: [
+                ("Die Datei ist größer, als dein Anbieter erlaubt.", "Teile sie auf oder lege sie anders ab."),
+                ("Im Ziel ist kein Platz mehr.", "Schaffe Platz und starte den Umzug dann noch einmal."),
+                ("Die Datei war im Ziel gerade gesperrt.", "Starte den Umzug noch einmal. Umzug versucht dann nur diese Datei."),
+                ("Der Anbieter hat den Zugriff verweigert.", "Verbinde den Speicherort neu und starte den Umzug dann noch einmal."),
+                ("Umzug konnte den Anbieter nicht erreichen.", "Prüfe dein Internet und starte den Umzug dann noch einmal."),
+                ("Die Verbindung brach beim Übertragen kurz ab.", "Starte den Umzug noch einmal. Umzug versucht dann nur diese Datei."),
+                ("Umzug weiß nicht genau, woran es lag.", "Starte den Umzug noch einmal. Umzug versucht dann nur diese Datei."),
+            ],
             differs: "Starte den Umzug noch einmal und wähle in der Vorschau „Überschreiben“, damit Umzug sie neu kopiert.",
             missing: "Starte den Umzug noch einmal. Umzug kopiert dann, was fehlt.",
             unchecked: "Starte den Umzug noch einmal, dann prüft Umzug diese Dateien.",
@@ -238,12 +240,15 @@ fn texts(lang: Lang) -> Texts {
                 ("This is a OneNote notebook. OneDrive does not hand it out as a file.", "Open the notebook in OneNote and export it, or leave it in OneDrive."),
                 ("Someone shared this folder with you. You chose to leave it out in the preview.", "To copy it after all, start the move again and choose “Copy as well”."),
             ],
-            too_large: "The file is larger than your provider allows. Split it or store it another way.",
-            full: "The destination is full. Make space, then start the move again.",
-            locked: "The file was locked in the destination. Start the move again.",
-            denied: "The provider refused access. Connect the location again, then start the move again.",
-            offline: "The connection dropped. Check your internet, then start the move again.",
-            again: "Start the move again. Umzug then tries only this file.",
+            failures: [
+                ("The file is larger than your provider allows.", "Split it or store it another way."),
+                ("The destination has no space left.", "Make space, then start the move again."),
+                ("The file was locked in the destination.", "Start the move again. Umzug then tries only this file."),
+                ("The provider refused access.", "Connect the location again, then start the move again."),
+                ("Umzug could not reach the provider.", "Check your internet, then start the move again."),
+                ("The connection dropped briefly during the transfer.", "Start the move again. Umzug then tries only this file."),
+                ("Umzug does not know exactly what went wrong.", "Start the move again. Umzug then tries only this file."),
+            ],
             differs: "Start the move again and choose “Overwrite” in the preview, so Umzug copies it anew.",
             missing: "Start the move again. Umzug then copies what is missing.",
             unchecked: "Start the move again, then Umzug checks these files.",
@@ -266,24 +271,48 @@ fn group_index(group: Group) -> usize {
     }
 }
 
-/// What to do about a file that could not be copied, from rclone's reason.
-pub fn advice(lang: Lang, reason: &str) -> &'static str {
-    let t = texts(lang);
+/// Kinds of failure, in the order of `Texts::failures`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Kind {
+    TooLarge,
+    Full,
+    Locked,
+    Denied,
+    Offline,
+    /// The connection broke off mid-transfer (the internet itself worked).
+    Dropped,
+    Unknown,
+}
+
+/// The kind of failure, from rclone's reason.
+pub fn kind(reason: &str) -> Kind {
     let text = reason.to_ascii_lowercase();
     let has = |words: &[&str]| words.iter().any(|w| text.contains(w));
     if has(&["413", "too large", "entity too large", "maximum upload", "file size"]) {
-        t.too_large
+        Kind::TooLarge
     } else if has(&["507", "insufficient storage", "quota", "no space"]) {
-        t.full
+        Kind::Full
     } else if has(&["423", "locked"]) {
-        t.locked
+        Kind::Locked
     } else if has(&["401", "403", "unauthorized", "forbidden", "invalid_grant"]) {
-        t.denied
+        Kind::Denied
+    } else if has(&["goaway", "connection reset", "broken pipe", "eof", "stream error", "connection closed"]) {
+        Kind::Dropped
     } else if crate::run::reach(reason) == crate::run::Reach::Unreachable {
-        t.offline
+        Kind::Offline
     } else {
-        t.again
+        Kind::Unknown
     }
+}
+
+/// Why a file could not be copied, in plain words, from rclone's reason.
+pub fn cause(lang: Lang, reason: &str) -> &'static str {
+    texts(lang).failures[kind(reason) as usize].0
+}
+
+/// What to do about a file that could not be copied, from rclone's reason.
+pub fn advice(lang: Lang, reason: &str) -> &'static str {
+    texts(lang).failures[kind(reason) as usize].1
 }
 
 fn side_name(accounts: &Accounts, side: &Side, t: &Texts) -> String {
@@ -309,20 +338,18 @@ pub fn build(runs: &Runs, accounts: &Accounts, redactor: &Redactor, id: &str, la
     match &verified {
         Some(verified) => {
             for file in &verified.files {
+                let detail = redact(file.reason.as_deref().unwrap_or_default());
                 let (status, reason, advice) = match file.verdict {
-                    Verdict::Same if done.contains(&nfc(&file.source)) => (Status::Existing, String::new(), ""),
-                    Verdict::Same => (Status::Copied, String::new(), ""),
+                    Verdict::Same if done.contains(&nfc(&file.source)) => (Status::Existing, "", ""),
+                    Verdict::Same => (Status::Copied, "", ""),
                     Verdict::Skipped => {
                         let (why, what) = t.groups[group_index(file.group.unwrap_or(Group::Existing))];
-                        (Status::Skipped, why.to_owned(), what)
+                        (Status::Skipped, why, what)
                     }
-                    Verdict::Failed => {
-                        let reason = redact(file.reason.as_deref().unwrap_or_default());
-                        let what = advice(lang, &reason);
-                        (Status::Failed, reason, what)
-                    }
-                    Verdict::Differs => (Status::Differs, redact(file.reason.as_deref().unwrap_or_default()), t.differs),
-                    Verdict::Missing => (Status::Missing, String::new(), t.missing),
+                    Verdict::Failed => (Status::Failed, cause(lang, &detail), advice(lang, &detail)),
+                    Verdict::Differs if detail.is_empty() => (Status::Differs, "", t.differs),
+                    Verdict::Differs => (Status::Differs, cause(lang, &detail), t.differs),
+                    Verdict::Missing => (Status::Missing, "", t.missing),
                 };
                 lines.push(Line {
                     source: file.source.clone(),
@@ -330,9 +357,10 @@ pub fn build(runs: &Runs, accounts: &Accounts, redactor: &Redactor, id: &str, la
                     size: file.size,
                     mtime: file.mtime,
                     status,
-                    reason,
+                    reason: reason.to_owned(),
                     advice: advice.to_owned(),
                     method: file.method.clone().unwrap_or_default(),
+                    detail,
                 });
             }
             // Folders that could not be listed have no files in the check.
@@ -347,34 +375,35 @@ pub fn build(runs: &Runs, accounts: &Accounts, redactor: &Redactor, id: &str, la
                     reason: why.to_owned(),
                     advice: what.to_owned(),
                     method: String::new(),
+                    detail: String::new(),
                 });
             }
         }
         None => {
             // Without the check only some names are known: what was done
             // already, skipped or failed. The rest is counted.
-            let line = |source: &str, size: u64, status: Status, reason: String, advice: &str| Line {
+            let line = |source: &str, size: u64, status: Status, reason: &str, advice: &str, detail: String| Line {
                 source: source.to_owned(),
                 dest: job.renamed.iter().find(|(from, _)| from == source).map(|(_, to)| to.clone()).unwrap_or_else(|| source.to_owned()),
                 size,
                 mtime: 0,
                 status,
-                reason,
+                reason: reason.to_owned(),
                 advice: advice.to_owned(),
                 method: String::new(),
+                detail,
             };
             for (path, group) in &job.skipped {
                 let (why, what) = t.groups[group_index(*group)];
                 let size = preview.as_ref().and_then(|p| p.affected.iter().find(|a| a.path == *path)).map(|a| a.size).unwrap_or_default();
-                lines.push(line(path, size, Status::Skipped, why.to_owned(), what));
+                lines.push(line(path, size, Status::Skipped, why, what, String::new()));
             }
             for failure in &failures {
-                let reason = redact(&failure.reason);
-                let what = advice(lang, &reason);
-                lines.push(line(&failure.path, 0, Status::Failed, reason, what));
+                let detail = redact(&failure.reason);
+                lines.push(line(&failure.path, 0, Status::Failed, cause(lang, &detail), advice(lang, &detail), detail));
             }
             for path in preview.iter().flat_map(|p| p.done.iter()) {
-                lines.push(line(path, 0, Status::Existing, String::new(), ""));
+                lines.push(line(path, 0, Status::Existing, "", "", String::new()));
             }
             let total = preview.as_ref().map(|p| p.files).unwrap_or_default();
             let named = lines.iter().filter(|l| l.status != Status::Skipped).count() as u64;
@@ -534,7 +563,7 @@ fn field(value: &str) -> String {
 }
 
 pub fn csv(report: &Report) -> String {
-    let mut out = String::from("\u{feff}quelle,ziel,groesse_bytes,geaendert,status,grund,was_tun,geprueft_mit\r\n");
+    let mut out = String::from("\u{feff}quelle,ziel,groesse_bytes,geaendert,status,grund,was_tun,geprueft_mit,fehlertext\r\n");
     for line in &report.lines {
         let fields = [
             field(&line.source),
@@ -545,6 +574,7 @@ pub fn csv(report: &Report) -> String {
             field(&line.reason),
             field(&line.advice),
             field(&line.method),
+            field(&line.detail.replace(['\r', '\n'], " ")),
         ];
         out.push_str(&fields.join(","));
         out.push_str("\r\n");
@@ -637,7 +667,7 @@ mod tests {
     use super::*;
 
     fn line(source: &str, status: Status) -> Line {
-        Line { source: source.into(), dest: source.into(), size: 3, mtime: 1_600_000_000, status, reason: String::new(), advice: String::new(), method: String::new() }
+        Line { source: source.into(), dest: source.into(), size: 3, mtime: 1_600_000_000, status, reason: String::new(), advice: String::new(), method: String::new(), detail: String::new() }
     }
 
     fn report(lines: Vec<Line>) -> Report {
@@ -656,14 +686,28 @@ mod tests {
 
     #[test]
     fn says_what_to_do_for_each_failure() {
-        let l = Lang::De;
-        assert_eq!(advice(l, "Failed to copy: 413 Request Entity Too Large nginx"), texts(l).too_large);
-        assert_eq!(advice(l, "Failed to copy: Insufficient Storage: 507"), texts(l).full);
-        assert_eq!(advice(l, "423 Locked"), texts(l).locked);
-        assert_eq!(advice(l, "401 Unauthorized"), texts(l).denied);
-        assert_eq!(advice(l, "dial tcp: lookup x: no such host"), texts(l).offline);
-        assert_eq!(advice(l, "something odd"), texts(l).again);
+        assert_eq!(kind("Failed to copy: 413 Request Entity Too Large nginx"), Kind::TooLarge);
+        assert_eq!(kind("Failed to copy: Insufficient Storage: 507"), Kind::Full);
+        assert_eq!(kind("423 Locked"), Kind::Locked);
+        assert_eq!(kind("401 Unauthorized"), Kind::Denied);
+        assert_eq!(kind("dial tcp: lookup x: no such host"), Kind::Offline);
+        assert_eq!(kind("something odd"), Kind::Unknown);
+        // From the first real move (#40).
+        let goaway = "Failed to copy: Put \"https://cloud.example.org/remote.php/dav/files/x/a.pdf\": http2: Transport: cannot retry err [http2: Transport received Server's graceful shutdown GOAWAY] after Request.Body was written; define Request.GetBody to avoid this error";
+        assert_eq!(kind(goaway), Kind::Dropped);
+        assert_eq!(kind("read tcp 1.2.3.4:443: connection reset by peer"), Kind::Dropped);
+        assert_eq!(kind("write: broken pipe"), Kind::Dropped);
+        assert_eq!(kind("unexpected EOF"), Kind::Dropped);
+        assert_eq!(cause(Lang::De, goaway), "Die Verbindung brach beim Übertragen kurz ab.");
+        assert_eq!(advice(Lang::De, goaway), "Starte den Umzug noch einmal. Umzug versucht dann nur diese Datei.");
+        assert_eq!(cause(Lang::En, "413"), "The file is larger than your provider allows.");
         assert_ne!(advice(Lang::En, "413"), advice(Lang::De, "413"));
+        for lang in [Lang::De, Lang::En] {
+            for (why, what) in texts(lang).failures {
+                assert!(!why.is_empty() && !what.is_empty());
+                assert!(!what.contains(why), "advice does not repeat the cause: {what}");
+            }
+        }
     }
 
     #[test]
@@ -678,14 +722,15 @@ mod tests {
     #[test]
     fn writes_a_csv_a_spreadsheet_reads_safely() {
         let mut odd = line("Komma, \"Zitat\"\nneue Zeile.txt", Status::Failed);
-        odd.reason = "413".into();
-        odd.advice = texts(Lang::De).too_large.into();
+        odd.reason = cause(Lang::De, "413").into();
+        odd.advice = advice(Lang::De, "413").into();
+        odd.detail = "413 Request\nEntity Too Large".into();
         let formula = line("=SUMME(A1).txt", Status::Copied);
         let minus = line("-rf.txt", Status::Copied);
         let text = csv(&report(vec![odd, formula, minus]));
-        assert!(text.starts_with("\u{feff}quelle,ziel,groesse_bytes,geaendert,status,grund,was_tun,geprueft_mit\r\n"));
+        assert!(text.starts_with("\u{feff}quelle,ziel,groesse_bytes,geaendert,status,grund,was_tun,geprueft_mit,fehlertext\r\n"));
         assert!(text.contains("\"Komma, \"\"Zitat\"\"\nneue Zeile.txt\""));
-        assert!(text.contains(",3,2020-09-13T12:26:40Z,failed,413,"));
+        assert!(text.contains(",3,2020-09-13T12:26:40Z,failed,\"Die Datei ist größer, als dein Anbieter erlaubt.\",Teile sie auf oder lege sie anders ab.,,413 Request Entity Too Large\r\n"), "{text}");
         assert!(text.contains("'=SUMME(A1).txt,'=SUMME(A1).txt,"));
         assert!(text.contains("'-rf.txt"));
         assert_eq!(text.matches("\r\n").count(), 4);
@@ -792,12 +837,16 @@ mod tests {
         assert_eq!(status("weg"), Status::Missing);
         let failed = de.lines.iter().find(|l| l.source == "gross").unwrap();
         assert_eq!(failed.status, Status::Failed);
-        assert!(!failed.reason.contains("geheimes"), "{}", failed.reason);
-        assert_eq!(failed.advice, texts(Lang::De).too_large);
+        assert_eq!(failed.reason, cause(Lang::De, "413"));
+        assert_eq!(failed.advice, advice(Lang::De, "413"));
+        assert!(failed.detail.starts_with("413 token=") && !failed.detail.contains("geheimes"), "{}", failed.detail);
+        let md = markdown(&de, Lang::De);
+        assert!(md.contains(cause(Lang::De, "413")) && !md.contains("413 token"), "only the plain words, not rclone's text");
+        assert!(csv(&de).contains(",413 token="), "rclone's text is in the CSV for someone helping");
         assert_eq!(de.lines[0].status, Status::Failed, "problems first");
         assert!(de.to.ends_with("Ziel › Aus Quelle"), "{}", de.to);
         assert!(de.checked && de.finished.is_some());
-        assert_eq!(en.lines.iter().find(|l| l.source == "gross").unwrap().advice, texts(Lang::En).too_large);
+        assert_eq!(en.lines.iter().find(|l| l.source == "gross").unwrap().advice, advice(Lang::En, "413"));
         let _ = std::fs::remove_dir_all(dir);
     }
 

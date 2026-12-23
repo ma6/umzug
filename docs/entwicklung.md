@@ -591,9 +591,14 @@ rclone, und lässt sich daher jederzeit neu bauen:
   gleicher Dateien), alles andere aus `verified.json`. Fehlt die Prüfung,
   nennt der Bericht, was er kennt (übersprungen, fehlgeschlagen, schon da),
   und zählt den Rest als `unchecked`.
-- **Was zu tun ist:** `advice` ordnet den Grund von rclone ein (413, 507
-  oder Quota, 423, 401/403, Netz, sonst „noch einmal starten“); jede
-  Gruppe der Vorschau hat ihren Hinweis.
+- **Grund und was zu tun ist:** `kind` ordnet den Fehlertext von rclone
+  einer `Kind` zu (413, 507 oder Quota, 423, 401/403, Verbindung kurz
+  abgebrochen wie GOAWAY, Reset, Broken Pipe, EOF, nicht erreichbar, sonst
+  unbekannt). `cause` und `advice` geben dazu den Grund in Alltagssprache
+  und den Rat (`Texts::failures`). App und Markdown zeigen nur diese; der
+  rohe Text (redigiert) steht als `Line::detail` nur in der CSV-Spalte
+  `fehlertext`, für Helfende (#40). Jede Gruppe der Vorschau hat ihren
+  Grund und Hinweis.
 - **Texte** de/en in Rust (`menu::Lang`), weil der Bericht auch ohne Fenster
   entsteht. `copy_start` bekommt dafür `lang`.
 - **Markdown:** Von, Nach, Zeitraum (Ortszeit über `libc::localtime_r`),
@@ -601,7 +606,8 @@ rclone, und lässt sich daher jederzeit neu bauen:
   (die zählt nur die Zusammenfassung, die CSV listet sie): Probleme zuerst,
   dann Übersprungenes, nicht Geprüftes und Kopiertes. Ohne Obergrenze.
   Pfade in Backticks, lang genug für Backticks im Namen.
-- **CSV:** BOM, Komma, CRLF, RFC-4180-Anführungszeichen, Datum ISO 8601
+- **CSV:** Spalten `quelle,ziel,groesse_bytes,geaendert,status,grund,
+  was_tun,geprueft_mit,fehlertext`. BOM, Komma, CRLF, RFC-4180-Anführungszeichen, Datum ISO 8601
   UTC. Felder mit `=`, `+`, `-`, `@`, Tab oder CR am Anfang bekommen ein
   `'` davor (keine Formeln in Tabellen).
 - **Geheimnisse:** Gründe gehen beim Bauen und jeder Text beim Schreiben

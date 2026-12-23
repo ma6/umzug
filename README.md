@@ -272,8 +272,9 @@ thoroughly in the preview:
 
 At the end, Umzug shows a report: how many files were copied and checked,
 were already there, were skipped (with the reason) or could not be copied.
-For every problem it says what to do, for example “The destination is
-full. Make space, then start the move again.”
+For every problem it says in plain words what happened and what to do,
+for example “The destination has no space left. Make space, then start the
+move again.”
 
 Click **Save Report…** to keep it, for example in Documents. Umzug saves
 two files with the same name:
@@ -284,7 +285,8 @@ two files with the same name:
   Excel. Columns: source path, destination path, size in bytes, date
   changed (ISO 8601, UTC), status (`copied`, `existing`, `skipped`,
   `failed`, `differs`, `missing`, `unchecked`), reason, what to do, how it
-  was checked. UTF-8, comma-separated.
+  was checked, and rclone’s own error text for someone helping you.
+  UTF-8, comma-separated.
 
 Umzug also puts both files into the destination folder of the move, named
 by the time the move ended (for example `Umzug-Bericht 2026-12-23 10-58.md`),
