@@ -106,6 +106,7 @@ src-tauri/               Rust-Kern
   src/onedrive.rs        OneDrive: OAuth mit PKCE, Token, Graph nur lesend
   src/run.rs             Lauf: Quelle und Ziel prüfen, Plan in runs/<id>/, Ordner auflisten
   src/preview.rs         Vorschau: beide Seiten lesen, Namensregeln, Umbenennen, Auftrag
+  src/copy.rs            Kopieren: Auftrag ausführen, Fortschritt, Pause, Warten aufs Netz
   src/rclone/            rclone-Sidecar: Start, rc-Aufrufe, Allowlist (siehe unten)
   tests/rclone_daemon.rs echtes rclone gegen Temp-Ordner: kopieren, prüfen, ablehnen
   tests/e2e_local.rs     Ende-zu-Ende Ordner → Ordner mit den Testdateien
@@ -250,7 +251,11 @@ Einstellungen. Schlüssel, `latest.json` und Release: siehe
 - **Allowlist:** nur kopieren, prüfen, lesen, Konten im Speicher, Jobs,
   Zustand. Jeder Ort muss ein Konto `umzug_<name>:` sein, `_config` und
   `_filter` nur mit bekannten Schlüsseln, eine als Quelle markierte
-  (`mark_source`) Verbindung ist nie Ziel. Neue rc-Befehle nur hier, mit
+  (`mark_source`) Verbindung ist nie Ziel. `sync/copy` und
+  `operations/copyfile` nur mit `_config.IgnoreExisting = true`, außer das
+  Ziel ist für den Lauf freigegeben (`allow_overwrite`, nur nach der Wahl
+  „Überschreiben“). Parameter von `config/create` sind je Anbieter
+  gelistet (`BACKEND_PARAMS`). Neue rc-Befehle nur hier, mit
   Test und Freigabe (Regel 3 in `CLAUDE.md`).
 - **Ende:** Beim Beenden der App (`RunEvent::Exit`, z. B. ⌘Q) `core/quit`,
   nach 2 s wird der Prozess beendet. Nach einem Absturz oder `kill` läuft
@@ -259,7 +264,8 @@ Einstellungen. Schlüssel, `latest.json` und Release: siehe
   der Prozess wirklich der Sidecar ist. Dev-Build und installierte App
   stören sich nicht, weil alle Dateien die PID der App im Namen tragen.
 - **Ausgaben:** rclones stderr liegt nur im Speicher (letzte 200 Zeilen,
-  `log_tail`), für Fehlermeldungen. Keine Logdatei.
+  `log_tail`), für Fehlermeldungen, dazu die `ERROR :`-Zeilen für die
+  Fehler je Datei (`take_errors`). Keine Logdatei.
 
 ## Nextcloud verbinden
 
@@ -375,6 +381,46 @@ spätere nur über „Weiter“.
   (Glob-Zeichen maskiert, `glob_escape`), die einzeln umbenannt zu
   kopierenden Dateien und die übersprungenen mit Grund. Passt es nicht,
   lehnt sie ab (`noSpace`).
+
+## Kopieren
+
+`src-tauri/src/copy.rs` führt `runs/<id>/job.json` aus, nur mit `sync/copy`
+und `operations/copyfile`:
+
+- **Überschreiben:** Die Allowlist lehnt beide ab, wenn
+  `_config.IgnoreExisting` nicht `true` ist. Nur wenn in der Vorschau
+  „Überschreiben“ gewählt wurde, gibt `copy::run` das Ziel für diesen Lauf
+  frei (`Rclone::allow_overwrite`, wieder entzogen beim Ende). `copyfile`
+  hält sich an `IgnoreExisting` (Test
+  `copying_one_file_keeps_what_the_destination_has`).
+- **Ablauf:** erst ein `sync/copy` als Job mit `_group = <run-id>`, den
+  Ausschlussregeln des Auftrags und `_config` {`Transfers` 4, `Checkers` 8,
+  `Retries` 3, `LowLevelRetries` 10, `RetriesInterval` 10s, `TPSLimit` 8
+  sobald OneDrive beteiligt ist}. Danach jede umbenannte Datei mit
+  `copyfile` und dem Namen aus der Vorschau.
+- **Fortschritt:** `core/stats {group}` jede Sekunde, als Event
+  `copy://progress` (`copy::Progress`: Phase, Bytes, Dateien, Tempo,
+  Restzeit, Fehler). Bewegt sich 30 s nichts, ist `slow` gesetzt; die
+  Oberfläche sagt dann, dass es gerade langsam geht und von selbst
+  weitergeht. Drosselung (429) schreibt rclone nur im Debug-Log, daher
+  keine genaue Wartezeit.
+- **Fehler je Datei:** aus den `ERROR :`-Zeilen des rclone-Logs
+  (`Rclone::take_errors`, geschwärzt; Folgezeilen ohne Zeitstempel, z. B.
+  eine HTML-Fehlerseite, gehören zur Zeile davor). `parse_failure` macht
+  daraus Pfad und Grund ohne HTML. `core/transferred` taugt dafür nicht:
+  rclone behält nur die letzten 100.
+- **Pause:** `job/stopgroup`; `copy://end` meldet `paused`. **Weitermachen**
+  startet denselben Lauf neu, `IgnoreExisting` überspringt Fertiges.
+- **Netz weg:** Scheitert ein Job und antwortet eine Seite nicht
+  (`operations/about`), wartet der Lauf (30 s, verdoppelt bis 5 min,
+  Phase `waiting` mit Sekunden bis zum nächsten Versuch) und startet neu.
+- **Ruhezustand:** Solange ein Lauf kopiert, läuft
+  `/usr/bin/caffeinate -i -w <PID von Umzug>`; es endet mit dem Lauf oder
+  spätestens mit der App.
+- **Befehle:** `copy_start(run)` (`busy`, wenn ein anderer Lauf kopiert),
+  `copy_pause`, `copy_status` (für ein neu geöffnetes Fenster). Am Ende
+  liegen die Fehler in `runs/<id>/copied.json`, danach werden erneuerte
+  Tokens in den Schlüsselbund geschrieben.
 
 ## Zugangsdaten
 

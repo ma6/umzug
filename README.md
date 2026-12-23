@@ -185,6 +185,21 @@ recommended choice is preselected:
 If there is not enough space, Umzug says how much is missing and does not
 start. Nothing is copied before you click **Start Copying**.
 
+### Copy
+
+Umzug shows how far it is, how fast it goes and about how long it will
+take. While it copies, your Mac does not fall asleep on its own; keep it
+on and connected to the internet.
+
+- **Pause** stops copying. **Continue Copying** goes on where it stopped:
+  files that are already there are not copied again. Only a file that was
+  in the middle of being copied starts again from the beginning.
+- If the connection drops, Umzug waits and tries again by itself.
+- Files in the destination are never replaced unless you chose
+  **overwrite** in the preview.
+- Files that could not be copied (for example because they are larger than
+  your provider allows, or the destination is full) are listed at the end.
+
 ### Add a folder on your Mac
 
 A folder on your Mac can be the source or the destination of a move. It is

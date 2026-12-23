@@ -1,4 +1,5 @@
 pub mod accounts;
+pub mod copy;
 pub mod http;
 mod menu;
 pub mod nextcloud;
@@ -554,6 +555,100 @@ async fn preview_confirm(runs: State<'_, RunsState>, run: String, decisions: pre
     .await
 }
 
+/// The run that is copying, if any: its id, the flag that pauses it and
+/// the last progress (for a window that opens again).
+#[derive(Default)]
+struct CopyState(Mutex<Option<Copying>>);
+
+type Copying = (String, Arc<std::sync::atomic::AtomicBool>, Option<copy::Progress>);
+
+const COPY_PROGRESS: &str = "copy://progress";
+const COPY_END: &str = "copy://end";
+
+/// How a copy ended, for the interface: paused, done (with the files that
+/// failed), or not started (an error key).
+#[derive(Clone, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+struct CopyEnd {
+    run: String,
+    paused: bool,
+    failures: Vec<copy::Failure>,
+    error: Option<String>,
+}
+
+/// Starts (or goes on with) copying the confirmed run. Progress comes as
+/// `copy://progress`, the end as `copy://end`. Errors: `busy` when another
+/// run copies, `unavailable`.
+#[tauri::command]
+async fn copy_start(
+    app: AppHandle,
+    state: State<'_, AccountsState>,
+    rclone: State<'_, RcloneState>,
+    runs: State<'_, RunsState>,
+    copying: State<'_, CopyState>,
+    run: String,
+) -> Result<(), String> {
+    use tauri::Emitter;
+    let accounts = accounts_of(&state)?;
+    let runs = runs_of(&runs)?;
+    let rclone = rclone.get().map_err(|_| "unavailable".to_owned())?;
+    let stop = Arc::new(std::sync::atomic::AtomicBool::new(false));
+    {
+        let mut active = copying.0.lock().expect("copy lock");
+        match &*active {
+            Some((id, _, _)) if *id == run => return Ok(()),
+            Some(_) => return Err("busy".into()),
+            None => *active = Some((run.clone(), Arc::clone(&stop), None)),
+        }
+    }
+    std::thread::spawn(move || {
+        let options = copy::Options::default();
+        let result = copy::run(&rclone, &accounts, &runs, &run, &stop, &options, &mut |progress| {
+            if let Some(active) = app.state::<CopyState>().0.lock().expect("copy lock").as_mut() {
+                active.2 = Some(progress.clone());
+            }
+            let _ = app.emit(COPY_PROGRESS, progress);
+        });
+        let end = match result {
+            Ok(outcome) => {
+                let kept = if outcome.paused { Ok(()) } else { runs.write(&run, "copied.json", &outcome) };
+                if let Err(e) = kept {
+                    eprintln!("copied: {e}");
+                }
+                CopyEnd { run, paused: outcome.paused, failures: outcome.failures, error: None }
+            }
+            Err(error) => CopyEnd { run, paused: false, failures: Vec::new(), error: Some(key(error)) },
+        };
+        if let Err(e) = accounts.sync_tokens(&rclone) {
+            eprintln!("tokens: {e}");
+        }
+        *app.state::<CopyState>().0.lock().expect("copy lock") = None;
+        let _ = app.emit(COPY_END, end);
+    });
+    Ok(())
+}
+
+/// Pauses the copying run; `copy://end` follows with `paused`.
+#[tauri::command]
+fn copy_pause(copying: State<'_, CopyState>) {
+    if let Some((_, stop, _)) = &*copying.0.lock().expect("copy lock") {
+        stop.store(true, std::sync::atomic::Ordering::Relaxed);
+    }
+}
+
+/// The run that copies and its last progress, if one does.
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+struct CopyStatus {
+    run: String,
+    progress: Option<copy::Progress>,
+}
+
+#[tauri::command]
+fn copy_status(copying: State<'_, CopyState>) -> Option<CopyStatus> {
+    copying.0.lock().expect("copy lock").as_ref().map(|(run, _, progress)| CopyStatus { run: run.clone(), progress: progress.clone() })
+}
+
 /// The OneDrive login running in the browser, if any: its page and the
 /// flag that cancels it. The verifier stays in the login thread.
 #[derive(Default)]
@@ -688,6 +783,7 @@ pub fn run() {
         .manage(RcloneState(Mutex::new(RcloneStatus::Starting)))
         .manage(NextcloudLogin::default())
         .manage(OneDriveLogin::default())
+        .manage(CopyState::default())
         .setup(|app| {
             app.manage(load_accounts(app.handle()));
             app.manage(RunsState(app.path().app_data_dir().ok().map(|dir| Arc::new(run::Runs::new(dir.join("runs"))))));
@@ -742,7 +838,10 @@ pub fn run() {
             run_latest,
             preview_build,
             preview_decide,
-            preview_confirm
+            preview_confirm,
+            copy_start,
+            copy_pause,
+            copy_status
         ])
         .build(tauri::generate_context!())
         .expect("error while building tauri application")

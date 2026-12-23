@@ -124,6 +124,22 @@ impl Rclone {
         self.roles.write().expect("roles lock").unmark_source(remote);
     }
 
+    /// Lets copies replace differing files in `remote`: only after the
+    /// person chose "overwrite" in the preview, and only for that run.
+    pub fn allow_overwrite(&self, remote: &str) {
+        self.roles.write().expect("roles lock").allow_overwrite(remote);
+    }
+
+    pub fn forbid_overwrite(&self, remote: &str) {
+        self.roles.write().expect("roles lock").forbid_overwrite(remote);
+    }
+
+    /// The error lines rclone wrote since the last call (`ERROR : …`),
+    /// redacted. A run reads them to know which files failed and why.
+    pub fn take_errors(&self) -> Vec<String> {
+        self.daemon.lock().expect("daemon lock").take_errors()
+    }
+
     /// rclone's process ID while it runs.
     pub fn pid(&self) -> Option<u32> {
         self.daemon.lock().expect("daemon lock").pid()

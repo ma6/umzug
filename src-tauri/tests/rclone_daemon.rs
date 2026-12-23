@@ -107,7 +107,7 @@ fn copies_checks_and_refuses_against_a_real_rcd() {
     let dst_fs = fs_of("umzug_test_dst", &dst.0);
 
     // Copy as a job.
-    let job = rclone.call_async("sync/copy", json!({"srcFs": src_fs, "dstFs": dst_fs})).unwrap();
+    let job = rclone.call_async("sync/copy", json!({"srcFs": src_fs, "dstFs": dst_fs, "_config": {"IgnoreExisting": true}})).unwrap();
     rclone.wait_job(job, Duration::from_millis(50)).unwrap();
     let copied = snapshot(&dst.0);
     assert_eq!(copied.len(), before.len());

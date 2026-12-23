@@ -28,12 +28,18 @@ const READY_TIMEOUT: Duration = Duration::from_secs(5);
 const QUIT_TIMEOUT: Duration = Duration::from_secs(2);
 /// Lines of rclone's stderr kept in memory for error messages.
 const LOG_LINES: usize = 200;
+/// Error lines kept until someone takes them (a run reads them every
+/// second); beyond this, the oldest go.
+const ERROR_LINES: usize = 100_000;
+/// Longest error kept, with its continuation lines.
+const ERROR_LENGTH: usize = 4000;
 
 pub struct Daemon {
     child: Option<Child>,
     pub(super) socket: PathBuf,
     pidfile: PathBuf,
     log: Arc<Mutex<VecDeque<String>>>,
+    errors: Arc<Mutex<VecDeque<String>>>,
 }
 
 #[derive(Debug)]
@@ -107,11 +113,32 @@ impl Daemon {
             .spawn()?;
 
         let log = Arc::new(Mutex::new(VecDeque::with_capacity(LOG_LINES)));
+        let errors = Arc::new(Mutex::new(VecDeque::new()));
         if let Some(stderr) = child.stderr.take() {
-            let log = Arc::clone(&log);
+            let (log, errors) = (Arc::clone(&log), Arc::clone(&errors));
             std::thread::spawn(move || {
+                // An error message may span lines (a server's HTML page):
+                // lines without a timestamp belong to the error before.
+                let mut in_error = false;
                 for line in BufReader::new(stderr).lines().map_while(Result::ok) {
                     let line = redactor.apply(&line);
+                    let starts_entry = line.as_bytes().get(4) == Some(&b'/') && line.as_bytes()[..4].iter().all(u8::is_ascii_digit);
+                    if line.contains(" ERROR : ") {
+                        let mut errors = errors.lock().expect("errors lock");
+                        if errors.len() == ERROR_LINES {
+                            errors.pop_front();
+                        }
+                        errors.push_back(line.clone());
+                        in_error = true;
+                    } else if starts_entry {
+                        in_error = false;
+                    } else if in_error {
+                        let mut errors = errors.lock().expect("errors lock");
+                        if let Some(last) = errors.back_mut().filter(|last| last.len() < ERROR_LENGTH) {
+                            last.push(' ');
+                            last.push_str(line.trim());
+                        }
+                    }
                     let mut log = log.lock().expect("log lock");
                     if log.len() == LOG_LINES {
                         log.pop_front();
@@ -123,7 +150,7 @@ impl Daemon {
 
         let pidfile = run.join(format!("rclone-{me}.pid"));
         fs::write(&pidfile, format!("{} {}\n", child.id(), socket.display()))?;
-        let mut daemon = Daemon { child: Some(child), socket, pidfile, log };
+        let mut daemon = Daemon { child: Some(child), socket, pidfile, log, errors };
 
         let deadline = Instant::now() + READY_TIMEOUT;
         loop {
@@ -149,6 +176,11 @@ impl Daemon {
     pub fn log_tail(&self, n: usize) -> String {
         let log = self.log.lock().expect("log lock");
         log.iter().skip(log.len().saturating_sub(n)).cloned().collect::<Vec<_>>().join("\n")
+    }
+
+    /// The error lines rclone wrote since the last call, redacted.
+    pub fn take_errors(&self) -> Vec<String> {
+        self.errors.lock().expect("errors lock").drain(..).collect()
     }
 
     /// Asks rclone to quit via `quit`, waits briefly, then ends it; removes

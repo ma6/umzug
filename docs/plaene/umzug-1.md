@@ -234,7 +234,20 @@ Drei Stufen, wählbar, mit Empfehlung in der App:
   fortsetzen“ an.
 - Pause = Job stoppen, Weiter = Lauf neu starten.
 - Kein Einschlafen: IOKit-Power-Assertion `PreventUserIdleSystemSleep`,
-  solange ein Lauf aktiv ist.
+  solange ein Lauf aktiv ist. Umgesetzt (#11) mit
+  `/usr/bin/caffeinate -i -w <PID>`, das dieselbe Assertion setzt, ohne
+  Crate, und mit der App endet.
+- Befunde aus #11:
+  - `operations/copyfile` beachtet `IgnoreExisting`; eine Prüfung per
+    `operations/stat` vorher ist nicht nötig.
+  - `core/transferred` führt auch Prüfungen (`checked: true`) und nur die
+    letzten 100 Einträge; Fehler je Datei kommen daher aus dem Log.
+  - Drosselung (429) steht nur im Debug-Log. Statt „bremst, weiter in N
+    Sekunden“ zeigt die App „geht gerade langsam“, wenn sich 30 s nichts
+    bewegt.
+  - `Retries` 3 statt 5: Jede Wiederholung prüft den ganzen Lauf noch einmal
+    und wartet `RetriesInterval`; bei einer Datei, die nie passt (413),
+    kostet das nur Zeit.
 
 ### Bericht
 

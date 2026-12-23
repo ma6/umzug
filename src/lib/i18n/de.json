@@ -300,5 +300,42 @@
       "failed": "Die Vorschau hat nicht geklappt. Schau noch einmal."
     },
     "showItems": "Betroffene Dateien zeigen"
+  },
+  "copy": {
+    "title": "Kopieren",
+    "intro": "Umzug kopiert jetzt deine Dateien. Du kannst jederzeit pausieren und später weitermachen. Was schon kopiert ist, wird nicht noch einmal übertragen.",
+    "started": "Umzug kopiert.",
+    "files": "{count} von {total} Dateien",
+    "files_one": "1 von {total} Dateien",
+    "bytes": "{bytes} von {total}",
+    "speed": "{speed} pro Sekunde",
+    "eta": "noch etwa {time}",
+    "renaming": "Jetzt kommen die Dateien mit geändertem Namen.",
+    "slow": "Gerade geht es langsam voran. Das kann an deinem Anbieter oder an der Verbindung liegen. Umzug macht von selbst weiter, du musst nichts tun.",
+    "waiting": "Keine Verbindung. Umzug versucht es in {seconds} Sekunden von selbst wieder. Prüfe, ob dein Mac mit dem Internet verbunden ist.",
+    "paused": "Pausiert. Mit „Weitermachen“ geht es dort weiter, wo Umzug aufgehört hat.",
+    "done": "Fertig: Alles ist kopiert.",
+    "doneFailed": "Fertig, aber {count} Dateien konnten nicht kopiert werden.",
+    "doneFailed_one": "Fertig, aber 1 Datei konnte nicht kopiert werden.",
+    "failedTitle": "{count} Dateien nicht kopiert",
+    "failedTitle_one": "1 Datei nicht kopiert",
+    "failedText": "Im Bericht steht zu jeder Datei, woran es lag und was du tun kannst. Alles andere ist im Ziel.",
+    "awake": "Solange Umzug kopiert, schläft dein Mac nicht ein. Lass ihn eingeschaltet und mit dem Internet verbunden.",
+    "pause": "Pausieren",
+    "resume": "Weitermachen",
+    "error": {
+      "busy": "Gerade läuft schon ein anderer Umzug. Warte, bis er fertig ist, oder pausiere ihn.",
+      "account": "Ein Speicherort dieses Umzugs fehlt. Verbinde ihn unter „Deine Speicherorte“ neu und starte dann noch einmal.",
+      "missingJob": "Deine Entscheidungen aus der Vorschau fehlen. Geh zurück zur Vorschau und starte von dort.",
+      "unavailable": "Umzug ist noch nicht bereit. Warte einen Moment und versuch es noch einmal.",
+      "failed": "Das Kopieren hat nicht geklappt. Versuch es noch einmal mit „Weitermachen“."
+    }
+  },
+  "time": {
+    "lessMinute": "weniger als einer Minute",
+    "minutes": "{count} Minuten",
+    "minutes_one": "1 Minute",
+    "hours": "{count} Stunden",
+    "hours_one": "1 Stunde"
   }
 }

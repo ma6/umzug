@@ -494,6 +494,9 @@ pub struct Job {
     pub skipped: Vec<(String, Group)>,
     /// Bytes the copy will add to the destination.
     pub bytes: u64,
+    /// Files the copy will add to the destination.
+    #[serde(default)]
+    pub files: u64,
 }
 
 /// Escapes a path for an rclone filter rule: `*`, `?`, `[`, `]`, `{`, `}`
@@ -512,12 +515,13 @@ pub fn glob_escape(path: &str) -> String {
 
 /// Turns the preview and the decisions into the copy job.
 pub fn job(preview: &Preview, decisions: &Decisions) -> Job {
-    let mut job = Job { overwrite: decisions.overwrite, bytes: preview.new_bytes, ..Job::default() };
+    let mut job = Job { overwrite: decisions.overwrite, bytes: preview.new_bytes, files: preview.new_files, ..Job::default() };
     for affected in &preview.affected {
         if affected.problems.is_empty() {
             // Only a different copy in the destination.
             if decisions.overwrite {
                 job.bytes += affected.size;
+                job.files += 1;
             } else {
                 job.skipped.push((affected.path.clone(), Group::Existing));
             }
@@ -545,6 +549,7 @@ pub fn job(preview: &Preview, decisions: &Decisions) -> Job {
             (None, Some(_)) if affected.exists && !decisions.overwrite => job.skipped.push((affected.path.clone(), Group::Existing)),
             (None, Some(target)) => {
                 job.bytes += affected.size;
+                job.files += 1;
                 job.renamed.push((affected.path.clone(), target));
             }
         }

@@ -66,7 +66,7 @@ fn copy(rclone: &Rclone, src_fs: &str, dst_fs: &str) -> Option<String> {
     let job = rclone
         .call_async(
             "sync/copy",
-            json!({"srcFs": src_fs, "dstFs": dst_fs, "createEmptySrcDirs": true, "_config": {"Retries": 2, "LowLevelRetries": 1}}),
+            json!({"srcFs": src_fs, "dstFs": dst_fs, "createEmptySrcDirs": true, "_config": {"IgnoreExisting": true, "Retries": 2, "LowLevelRetries": 1}}),
         )
         .unwrap();
     rclone.wait_job(job, Duration::from_millis(200)).err().map(|e| e.to_string())
@@ -381,4 +381,157 @@ fn the_preview_predicts_what_nextcloud_refuses_and_renaming_gets_it_all_there() 
     assert_eq!(again.done_files as usize, copied, "{:?}", again.groups);
     assert_eq!(again.new_files, 0);
     assert_eq!(common::snapshot(&src), before, "the source changed");
+}
+
+/// A local folder, a Nextcloud account and a run between them, with the
+/// preview made and the job confirmed as the app does it.
+struct CopyRun {
+    accounts: Accounts,
+    rclone: Rclone,
+    runs: umzug_lib::run::Runs,
+    id: String,
+    dst_fs: String,
+}
+
+fn copy_run(tmp: &TempDir, nextcloud: &Nextcloud, cleanup: &mut Cleanup) -> CopyRun {
+    use umzug_lib::preview::{self, Decisions};
+    use umzug_lib::run::{Runs, Side};
+    let accounts = Accounts::load(tmp.0.join("data/accounts.json"), cleanup.store.clone()).unwrap();
+    let local = accounts.add_folder(&tmp.0.join("quelle")).unwrap();
+    let remote = Account::new(
+        Kind::Nextcloud,
+        "Test-Nextcloud",
+        BTreeMap::from([("url".to_owned(), nextcloud.url.clone()), ("user".to_owned(), nextcloud.user.clone())]),
+    );
+    cleanup.ids.push(local.id.clone());
+    cleanup.ids.push(remote.id.clone());
+    accounts.add(remote.clone(), Secrets::from([("pass".to_owned(), Secret::new(&nextcloud.pass))])).unwrap();
+    let rclone = Rclone::start(&common::sidecar(), &tmp.0.join("app")).unwrap();
+    let runs = Runs::new(tmp.0.join("data/runs"));
+    let plan = runs
+        .create(&accounts, Side { account: local.id.clone(), folder: String::new() }, Side { account: remote.id.clone(), folder: cleanup.folder.clone() })
+        .unwrap();
+    let built = preview::build(&rclone, &accounts, &plan).unwrap();
+    runs.write(&plan.id, "job.json", &preview::job(&built, &Decisions::default())).unwrap();
+    let dst_fs = accounts.fs(&remote.id, &cleanup.folder).unwrap();
+    CopyRun { accounts, rclone, runs, id: plan.id, dst_fs }
+}
+
+fn quick() -> umzug_lib::copy::Options {
+    umzug_lib::copy::Options { tick: Duration::from_millis(200), ..Default::default() }
+}
+
+#[test]
+#[ignore = "braucht die Test-Nextcloud: test/nextcloud/setup.sh"]
+fn copies_with_progress_pauses_and_goes_on_without_copying_twice() {
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use umzug_lib::copy::{self, Phase};
+    let nextcloud = Nextcloud::new(8081, "lucja");
+    let tmp = TempDir::new("e2e-kopieren");
+    for n in 0..8 {
+        common::write_random(&tmp.0.join(format!("quelle/Teil {n}.bin")), 3 * 1024 * 1024, 1_600_000_000 + n);
+    }
+    common::write_random(&tmp.0.join("quelle/Doppel: punkt.txt"), 1000, 1_600_000_000);
+    let before = common::snapshot(&tmp.0.join("quelle"));
+
+    let store = Arc::new(Keychain::new(TEST_SERVICE));
+    let mut cleanup = Cleanup { store, ids: Vec::new(), nextcloud: &nextcloud, folder: common::unique("e2e-kopieren") };
+    let run = copy_run(&tmp, &nextcloud, &mut cleanup);
+    // Slow enough to pause in the middle.
+    run.rclone.call("core/bwlimit", json!({"rate": "6M"})).unwrap();
+
+    let stop = AtomicBool::new(false);
+    let mut seen = Vec::new();
+    let first = std::thread::scope(|s| {
+        let worker = s.spawn(|| {
+            copy::run(&run.rclone, &run.accounts, &run.runs, &run.id, &stop, &quick(), &mut |p| seen.push(p.clone()))
+        });
+        let started = std::time::Instant::now();
+        while started.elapsed() < Duration::from_secs(60) {
+            std::thread::sleep(Duration::from_millis(100));
+            let done = run.rclone.call("core/transferred", json!({"group": run.id})).unwrap();
+            if done["transferred"].as_array().is_some_and(|t| t.iter().filter(|t| t["error"] == "" && t["checked"] != true).count() >= 2) {
+                break;
+            }
+        }
+        stop.store(true, Ordering::Relaxed);
+        worker.join().unwrap().unwrap()
+    });
+    assert!(first.paused);
+    assert_eq!(seen.last().unwrap().phase, Phase::Paused);
+    assert!(seen.iter().any(|p| p.phase == Phase::Copying && p.bytes > 0), "progress should come in");
+    assert_eq!(seen[0].total_files, 9);
+    let completed = |rclone: &Rclone, id: &str| -> Vec<String> {
+        let done = rclone.call("core/transferred", json!({"group": id})).unwrap();
+        done["transferred"].as_array().unwrap().iter().filter(|t| t["error"] == "" && t["checked"] != true).map(|t| t["name"].as_str().unwrap().to_owned()).collect()
+    };
+    let before_pause = completed(&run.rclone, &run.id);
+    let (partial, _) = listing(&run.rclone, &run.dst_fs);
+    assert!(partial.len() < 9, "the pause came too late: {partial:?}");
+
+    run.rclone.call("core/bwlimit", json!({"rate": "off"})).unwrap();
+    stop.store(false, Ordering::Relaxed);
+    let mut last = None;
+    let second = copy::run(&run.rclone, &run.accounts, &run.runs, &run.id, &stop, &quick(), &mut |p| last = Some(p.clone())).unwrap();
+    assert!(!second.paused);
+    assert_eq!(second.failures, []);
+    assert_eq!(last.unwrap().phase, Phase::Done);
+
+    // Each file completed once: what arrived before the pause was skipped.
+    let all = completed(&run.rclone, &run.id);
+    let mut unique = all.clone();
+    unique.sort();
+    unique.dedup();
+    assert_eq!(all.len(), unique.len(), "copied twice: {all:?}");
+    assert!(before_pause.iter().all(|name| all.iter().filter(|n| *n == name).count() == 1));
+    let (files, _) = listing(&run.rclone, &run.dst_fs);
+    assert_eq!(files.len(), 9, "{:?}", files.keys().collect::<Vec<_>>());
+    assert!(files.contains_key("Doppel\u{FF1A} punkt.txt"), "renamed as the preview showed");
+    assert_eq!(common::snapshot(&tmp.0.join("quelle")), before, "the source changed");
+}
+
+#[test]
+#[ignore = "braucht die Test-Nextcloud: test/nextcloud/setup.sh"]
+fn a_copy_names_each_file_that_failed() {
+    use std::sync::atomic::AtomicBool;
+    // nc-a behind the proxy that takes at most 1 MB per request.
+    let nextcloud = Nextcloud::new(8083, "lucja");
+    let tmp = TempDir::new("e2e-fehler");
+    common::write_random(&tmp.0.join("quelle/2 MB.bin"), 2 * 1024 * 1024, 1_600_000_000);
+    common::write_random(&tmp.0.join("quelle/klein.txt"), 1000, 1_600_000_000);
+
+    let store = Arc::new(Keychain::new(TEST_SERVICE));
+    let mut cleanup = Cleanup { store, ids: Vec::new(), nextcloud: &nextcloud, folder: common::unique("e2e-fehler") };
+    let run = copy_run(&tmp, &nextcloud, &mut cleanup);
+    let outcome = umzug_lib::copy::run(&run.rclone, &run.accounts, &run.runs, &run.id, &AtomicBool::new(false), &quick(), &mut |_| {}).unwrap();
+    assert_eq!(outcome.failures.len(), 1, "{:?}", outcome.failures);
+    assert_eq!(outcome.failures[0].path, "2 MB.bin");
+    assert!(outcome.failures[0].reason.contains("413"), "{:?}", outcome.failures);
+    let (files, _) = listing(&run.rclone, &run.dst_fs);
+    assert_eq!(files.keys().collect::<Vec<_>>(), ["klein.txt"]);
+}
+
+#[test]
+#[ignore = "braucht die Test-Nextcloud: test/nextcloud/setup.sh"]
+fn copying_one_file_keeps_what_the_destination_has() {
+    let nextcloud = Nextcloud::new(8081, "lucja");
+    let tmp = TempDir::new("e2e-behalten");
+    common::write_random(&tmp.0.join("quelle/neu.txt"), 1000, 1_600_000_000);
+    common::write_random(&tmp.0.join("quelle/alt.txt"), 500, 1_500_000_000);
+
+    let store = Arc::new(Keychain::new(TEST_SERVICE));
+    let mut cleanup = Cleanup { store, ids: Vec::new(), nextcloud: &nextcloud, folder: common::unique("e2e-behalten") };
+    let setup = set_up(&tmp, &nextcloud, &mut cleanup);
+    let dst_fs = format!("{}:{}", setup.dst_id, cleanup.folder);
+    // Put a different file there first.
+    setup
+        .rclone
+        .call("operations/copyfile", json!({"srcFs": setup.src_fs, "srcRemote": "alt.txt", "dstFs": dst_fs, "dstRemote": "da.txt", "_config": {"IgnoreExisting": true}}))
+        .unwrap();
+    setup
+        .rclone
+        .call("operations/copyfile", json!({"srcFs": setup.src_fs, "srcRemote": "neu.txt", "dstFs": dst_fs, "dstRemote": "da.txt", "_config": {"IgnoreExisting": true}}))
+        .unwrap();
+    let (files, _) = listing(&setup.rclone, &dst_fs);
+    assert_eq!(files["da.txt"].0, 500, "copyfile replaced the file in the destination");
 }

@@ -76,7 +76,7 @@ fn connects_reads_and_cannot_write_the_onedrive_test_account() {
     // that Microsoft's answer is what is tested.)
     let dst = format!("{}:umzug-schreibversuch-{}", account.id, std::process::id());
     let job = rclone
-        .call_async("sync/copy", json!({"srcFs": accounts.fs(&folder.id, "").unwrap(), "dstFs": dst, "_config": {"Retries": 1, "LowLevelRetries": 1}}))
+        .call_async("sync/copy", json!({"srcFs": accounts.fs(&folder.id, "").unwrap(), "dstFs": dst, "_config": {"IgnoreExisting": true, "Retries": 1, "LowLevelRetries": 1}}))
         .unwrap();
     assert!(rclone.wait_job(job, Duration::from_millis(200)).is_err(), "a read-only token must not write");
 

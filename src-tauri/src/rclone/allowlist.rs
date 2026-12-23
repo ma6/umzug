@@ -60,7 +60,7 @@ const PATHS: &[(&str, &[&str])] = &[
 
 /// Keys allowed in `_config` (rclone's global options for one call). No
 /// BackupDir, Suffix, delete or overwrite options.
-const CONFIG_KEYS: [&str; 9] = [
+const CONFIG_KEYS: [&str; 10] = [
     "Transfers",
     "Checkers",
     "IgnoreExisting",
@@ -68,9 +68,14 @@ const CONFIG_KEYS: [&str; 9] = [
     "CheckSum",
     "Retries",
     "LowLevelRetries",
+    "RetriesInterval",
     "TPSLimit",
     "BwLimit",
 ];
+
+/// Calls that write into their destination: they must not replace what is
+/// there (`IgnoreExisting`) unless the person chose to for this run.
+const WRITING: [&str; 2] = ["sync/copy", "operations/copyfile"];
 
 /// Keys allowed in `_filter`. No DeleteExcluded, no rules read from files.
 const FILTER_KEYS: [&str; 7] = ["ExcludeRule", "IncludeRule", "FilterRule", "MinSize", "MaxSize", "MinAge", "MaxAge"];
@@ -86,14 +91,27 @@ const BACKEND_PARAMS: [(&str, &[&str]); 3] = [
 /// Keys allowed in `opt` of config/create and config/update.
 const CONFIG_OPT_KEYS: [&str; 3] = ["obscure", "noObscure", "nonInteractive"];
 
-/// Which accounts are sources. A source is only ever read: it may never be
-/// the destination of a call, even of a harmless one.
+/// Which accounts are sources, and which destinations may have files
+/// replaced. A source is only ever read: it may never be the destination
+/// of a call, even of a harmless one. A destination keeps what it has
+/// unless the person chose "overwrite" in the preview for this run.
 #[derive(Debug, Default, Clone)]
 pub struct Roles {
     sources: HashSet<String>,
+    overwrite: HashSet<String>,
 }
 
 impl Roles {
+    /// Lets copies replace differing files in `remote`; only after the
+    /// person chose so in the preview, and only for that run.
+    pub fn allow_overwrite(&mut self, remote: &str) {
+        self.overwrite.insert(remote.to_owned());
+    }
+
+    pub fn forbid_overwrite(&mut self, remote: &str) {
+        self.overwrite.remove(remote);
+    }
+
     pub fn mark_source(&mut self, remote: &str) {
         self.sources.insert(remote.to_owned());
     }
@@ -116,6 +134,9 @@ pub enum Denied {
     ConfigKey(String),
     FilterKey(String),
     ConfigOpt(String),
+    /// A copy that could replace files in the destination without the
+    /// person having chosen so.
+    WouldOverwrite(String),
     /// An `fs` value that does not name one of Umzug's accounts.
     NotAnAccount(String),
     BadRemoteName(String),
@@ -134,6 +155,7 @@ impl fmt::Display for Denied {
             Denied::ConfigKey(k) => write!(f, "option not allowed in _config: {k}"),
             Denied::FilterKey(k) => write!(f, "option not allowed in _filter: {k}"),
             Denied::ConfigOpt(k) => write!(f, "config option not allowed: {k}"),
+            Denied::WouldOverwrite(r) => write!(f, "{r} keeps its files: copy with IgnoreExisting"),
             Denied::NotAnAccount(_) => write!(f, "location is not one of Umzug's accounts"),
             Denied::BadRemoteName(_) => write!(f, "account name must start with {REMOTE_PREFIX}"),
             Denied::BadBackend(b) => write!(f, "storage type not allowed: {b}"),
@@ -179,6 +201,10 @@ pub fn check(path: &str, params: &Value, roles: &Roles) -> Result<(), Denied> {
         let remote = check_fs(value)?;
         if roles.is_source(remote) {
             return Err(Denied::SourceAsDestination(remote.to_owned()));
+        }
+        let keeps = params.get("_config").and_then(|c| c.get("IgnoreExisting")).and_then(Value::as_bool) == Some(true);
+        if WRITING.contains(&path) && !keeps && !roles.overwrite.contains(remote) {
+            return Err(Denied::WouldOverwrite(remote.to_owned()));
         }
     }
 
@@ -254,12 +280,12 @@ mod tests {
 
     #[test]
     fn allows_copy_check_and_reading() {
-        ok("sync/copy", json!({"srcFs": "umzug_od:", "dstFs": "umzug_nc:Umzug", "_async": true}));
+        ok("sync/copy", json!({"srcFs": "umzug_od:", "dstFs": "umzug_nc:Umzug", "_async": true, "_config": {"IgnoreExisting": true}}));
         ok(
             "sync/copy",
             json!({"srcFs": "umzug_od:Fotos", "dstFs": "umzug_nc:", "_config": {"Transfers": 4, "IgnoreExisting": true}, "_filter": {"ExcludeRule": ["Temp/**"]}}),
         );
-        ok("operations/copyfile", json!({"srcFs": "umzug_od:", "srcRemote": "a.txt", "dstFs": "umzug_nc:", "dstRemote": "a.txt"}));
+        ok("operations/copyfile", json!({"srcFs": "umzug_od:", "srcRemote": "a.txt", "dstFs": "umzug_nc:", "dstRemote": "a.txt", "_config": {"IgnoreExisting": true}}));
         ok("operations/check", json!({"srcFs": "umzug_od:", "dstFs": "umzug_nc:", "combined": true, "_async": true}));
         ok("operations/hashsum", json!({"fs": "umzug_nc:", "hashType": "quickxor", "download": true}));
         ok("operations/list", json!({"fs": "umzug_od:", "remote": "", "opt": {"recurse": true}}));
@@ -359,9 +385,10 @@ mod tests {
         assert_eq!(check("sync/copy", &copy, &roles), Err(Denied::SourceAsDestination("umzug_od".into())));
         let file = json!({"srcFs": "umzug_nc:", "srcRemote": "a", "dstFs": "umzug_od:", "dstRemote": "a"});
         assert_eq!(check("operations/copyfile", &file, &roles), Err(Denied::SourceAsDestination("umzug_od".into())));
-        let forward = json!({"srcFs": "umzug_od:", "dstFs": "umzug_nc:"});
+        let forward = json!({"srcFs": "umzug_od:", "dstFs": "umzug_nc:", "_config": {"IgnoreExisting": true}});
         assert_eq!(check("sync/copy", &forward, &roles), Ok(()));
         roles.unmark_source("umzug_od");
+        let copy = json!({"srcFs": "umzug_nc:", "dstFs": "umzug_od:Ordner", "_config": {"IgnoreExisting": true}});
         assert_eq!(check("sync/copy", &copy, &Roles::default()), Ok(()));
     }
 
@@ -376,6 +403,33 @@ mod tests {
             denied("config/create", json!({"name": "umzug_x", "type": "local", "opt": {"continue": true}})),
             Denied::ConfigOpt("continue".into())
         );
+    }
+
+    #[test]
+    fn copies_keep_what_the_destination_has_unless_chosen() {
+        let mut roles = Roles::default();
+        let bare = json!({"srcFs": "umzug_od:", "dstFs": "umzug_nc:Umzug"});
+        let replacing = json!({"srcFs": "umzug_od:", "dstFs": "umzug_nc:Umzug", "_config": {"IgnoreExisting": false}});
+        let file = json!({"srcFs": "umzug_od:", "srcRemote": "a", "dstFs": "umzug_nc:", "dstRemote": "a"});
+        for (path, params) in [("sync/copy", &bare), ("sync/copy", &replacing), ("operations/copyfile", &file)] {
+            assert_eq!(check(path, params, &roles), Err(Denied::WouldOverwrite("umzug_nc".into())), "{path} {params}");
+        }
+        // Checking and reading never replace anything.
+        assert_eq!(check("operations/check", &json!({"srcFs": "umzug_od:", "dstFs": "umzug_nc:"}), &roles), Ok(()));
+        // After "overwrite" in the preview, for this destination only.
+        roles.allow_overwrite("umzug_nc");
+        assert_eq!(check("sync/copy", &replacing, &roles), Ok(()));
+        assert_eq!(check("operations/copyfile", &file, &roles), Ok(()));
+        let elsewhere = json!({"srcFs": "umzug_od:", "dstFs": "umzug_l:", "_config": {"IgnoreExisting": false}});
+        assert_eq!(check("sync/copy", &elsewhere, &roles), Err(Denied::WouldOverwrite("umzug_l".into())));
+        roles.forbid_overwrite("umzug_nc");
+        assert_eq!(check("sync/copy", &replacing, &roles), Err(Denied::WouldOverwrite("umzug_nc".into())));
+        // A source stays a source, overwrite or not.
+        roles.allow_overwrite("umzug_od");
+        roles.mark_source("umzug_od");
+        let back = json!({"srcFs": "umzug_nc:", "dstFs": "umzug_od:", "_config": {"IgnoreExisting": true}});
+        assert_eq!(check("sync/copy", &back, &roles), Err(Denied::SourceAsDestination("umzug_od".into())));
+        ok("sync/copy", json!({"srcFs": "umzug_od:", "dstFs": "umzug_nc:", "_config": {"RetriesInterval": "10s", "IgnoreExisting": true}}));
     }
 
     #[test]

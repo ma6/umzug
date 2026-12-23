@@ -300,5 +300,42 @@
       "failed": "The preview did not work. Look again."
     },
     "showItems": "Show affected files"
+  },
+  "copy": {
+    "title": "Copy",
+    "intro": "Umzug is now copying your files. You can pause at any time and go on later. What is copied already is not transferred again.",
+    "started": "Umzug is copying.",
+    "files": "{count} of {total} files",
+    "files_one": "1 of {total} files",
+    "bytes": "{bytes} of {total}",
+    "speed": "{speed} per second",
+    "eta": "about {time} left",
+    "renaming": "Now the files with a changed name.",
+    "slow": "It is slow right now. That may be your provider or the connection. Umzug goes on by itself, you do not need to do anything.",
+    "waiting": "No connection. Umzug tries again by itself in {seconds} seconds. Check that your Mac is connected to the internet.",
+    "paused": "Paused. “Continue Copying” goes on where Umzug stopped.",
+    "done": "Done: everything is copied.",
+    "doneFailed": "Done, but {count} files could not be copied.",
+    "doneFailed_one": "Done, but 1 file could not be copied.",
+    "failedTitle": "{count} files not copied",
+    "failedTitle_one": "1 file not copied",
+    "failedText": "The report says for each file what went wrong and what you can do. Everything else is in the destination.",
+    "awake": "While Umzug copies, your Mac does not fall asleep. Keep it on and connected to the internet.",
+    "pause": "Pause",
+    "resume": "Continue Copying",
+    "error": {
+      "busy": "Another move is copying right now. Wait until it is done, or pause it.",
+      "account": "A location of this move is missing. Connect it again under “Locations” and start again.",
+      "missingJob": "Your choices from the preview are missing. Go back to the preview and start from there.",
+      "unavailable": "Umzug is not ready yet. Wait a moment and try again.",
+      "failed": "Copying did not work. Try again with “Continue Copying”."
+    }
+  },
+  "time": {
+    "lessMinute": "less than a minute",
+    "minutes": "{count} minutes",
+    "minutes_one": "1 minute",
+    "hours": "{count} hours",
+    "hours_one": "1 hour"
   }
 }

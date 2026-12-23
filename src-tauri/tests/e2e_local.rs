@@ -16,7 +16,7 @@ use umzug_lib::secrets::MemoryStore;
 /// Copies as a job; returns the job's number of transfers.
 fn copy(rclone: &Rclone, src_fs: &str, dst_fs: &str) -> u64 {
     let job = rclone
-        .call_async("sync/copy", json!({"srcFs": src_fs, "dstFs": dst_fs, "createEmptySrcDirs": true}))
+        .call_async("sync/copy", json!({"srcFs": src_fs, "dstFs": dst_fs, "createEmptySrcDirs": true, "_config": {"IgnoreExisting": true}}))
         .unwrap();
     rclone.wait_job(job, Duration::from_millis(50)).unwrap();
     let stats = rclone.call("core/stats", json!({"group": format!("job/{job}")})).unwrap();
