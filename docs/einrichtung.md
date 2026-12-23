@@ -76,5 +76,5 @@ Ausführlich in [build.md](build.md):
       `plugins.updater.pubkey` statt `REPLACE_WITH_UPDATER_PUBKEY`
 - [x] Schlüssel und Passwort im Passwortmanager sichern, dann
       `~/.tauri/<slug>.key` löschen
-- [ ] Homebrew: Der Cask landet beim ersten Release in `ma6/homebrew-tap`
+- [x] Homebrew: Der Cask landet beim ersten Release in `ma6/homebrew-tap`
       (`scripts/update-cask.sh`); `zap`-Pfade im Template prüfen
