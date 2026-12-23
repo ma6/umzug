@@ -9,7 +9,7 @@ import { announce } from "./announcer.svelte";
 import { places, type Place } from "./accounts.svelte";
 import { i18n, t } from "./i18n/index.svelte";
 
-export type OneDrivePhase = { name: "idle" } | { name: "browser" } | { name: "failed"; error: string };
+export type OneDrivePhase = { name: "idle" } | { name: "intro" } | { name: "browser" } | { name: "failed"; error: string };
 
 type LoginEnd = { state: "done"; place: Place } | { state: "failed"; error: string };
 
@@ -28,6 +28,12 @@ class OneDriveConnect {
     if (!isTauri()) return () => {};
     const stop = listen<LoginEnd>("onedrive://login", ({ payload }) => void this.ended(payload));
     return () => void stop.then((f) => f());
+  }
+
+  /** Explains the sign-in first; the browser opens only with `start`. */
+  begin(): void {
+    this.phase = { name: "intro" };
+    announce(t("onedrive.intro.title"));
   }
 
   async start(): Promise<void> {

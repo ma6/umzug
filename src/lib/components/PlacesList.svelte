@@ -90,7 +90,7 @@
 
   {#if connect.phase.name === "idle" && onedrive.phase.name === "idle"}
     <div class="places__actions">
-      <button class="button button--primary" type="button" onclick={() => void onedrive.start()}>
+      <button class="button button--primary" type="button" onclick={() => onedrive.begin()}>
         {t("places.connectOneDrive")}
       </button>
       <button class="button" type="button" onclick={() => connect.open()}>

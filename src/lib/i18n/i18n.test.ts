@@ -42,8 +42,8 @@ describe("i18n", () => {
   // People without technical knowledge use Umzug (docs/sprache.md).
   it("uses no jargon", () => {
     const jargon = /\b(rclone|remote|chunk\w*|token\w*|webdav|oauth|api|job|backend|json|sync\w*|synchron\w*)\b/i;
-    // The one sentence before signing in: the provider's dialog names rclone.
-    const allowed = new Set(["onedrive.browser.rclone"]);
+    // Around signing in only: the provider's dialog names rclone.
+    const allowed = new Set(["onedrive.intro.rclone", "onedrive.browser.rclone", "onedrive.error.denied"]);
     for (const locale of ["de", "en"] as const) {
       for (const key of keysOf(dictionaries[locale]).filter((k) => !allowed.has(k))) {
         expect(t(key, undefined, locale), `${locale}:${key}`).not.toMatch(jargon);

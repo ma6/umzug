@@ -83,7 +83,8 @@ Zwei Tests in `src/lib/i18n/i18n.test.ts` halten das fest:
 
 - **Keine Fachbegriffe:** rclone, Remote, Chunk, Token, WebDAV, OAuth, API,
   Job, Backend, JSON, sync/synchron kommen in keinem Text vor. Einzige
-  Ausnahme ist `onedrive.browser.rclone` (siehe Glossar).
+  Ausnahme sind `onedrive.intro.rclone`, `onedrive.browser.rclone` und
+  `onedrive.error.denied` (siehe Glossar).
 - **Fehler sagen, was zu tun ist:** Jeder Text unter `*.error.*` und
   `*Error.*` hat mindestens zwei Sätze.
 
@@ -125,7 +126,7 @@ auftauchen.
 | Überspringen | skip | nicht kopieren; im Ziel bleibt alles, wie es ist |
 | Ähnliche Zeichen | similar characters | Ersatz für Zeichen, die das Ziel nicht erlaubt, z. B. „：“ statt „:“ |
 | Bei Microsoft anmelden | sign in with Microsoft | Anmeldung für OneDrive im Browser; Umzug bittet nur ums Lesen |
-| rclone | rclone | nur in einem Satz: vor der Anmeldung bei einem Anbieter, weil dessen Zustimmungsdialog „rclone“ nennt; sonst nie |
+| rclone | rclone | nur rund um die Anmeldung bei einem Anbieter, weil dessen Zustimmungsdialog „rclone“ nennt: Erklärung davor, Erinnerung währenddessen, Fehler „abgelehnt“; sonst nie |
 | Privates Microsoft-Konto | personal Microsoft account | Outlook.com, Hotmail, Live; nicht das Konto einer Firma, Schule oder Uni |
 | Speicherort | location | ein Konto oder ein Ordner auf deinem Mac, zwischen denen Umzug kopiert; Liste „Deine Speicherorte“ |
 | Entfernen (Speicherort) | remove | nimmt den Eintrag aus Umzug; der Ordner, das Konto und alle Dateien bleiben |

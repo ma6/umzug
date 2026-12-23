@@ -121,11 +121,13 @@ for one that is done. **Start a new move** hides it.
 
 ### Connect OneDrive
 
-1. In the main window, click **Connect OneDrive…**.
+1. In the main window, click **Connect OneDrive…**. Umzug first explains
+   what comes next, then click **Continue to Microsoft**.
 2. Your browser opens Microsoft’s sign-in. Sign in with your personal
    Microsoft account. Microsoft asks whether **rclone** may read your
-   files: click **Accept**. Umzug continues by itself and lists the
-   account.
+   files: click **Accept** (see
+   [How signing in works](#how-signing-in-works)). The browser shows
+   “Signed in”; Umzug comes to the front and lists the account.
 
 You never type your password into Umzug. Microsoft gives a sign-in token,
 which goes straight into your macOS keychain. Umzug only asks to
