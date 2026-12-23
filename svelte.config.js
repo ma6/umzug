@@ -8,6 +8,12 @@ import { vitePreprocess } from "@sveltejs/vite-plugin-svelte";
 /** @type {import('@sveltejs/kit').Config} */
 const config = {
   preprocess: vitePreprocess(),
+  compilerOptions: {
+    // SvelteKit 2 writes its own root.svelte with `{@const}`, which Svelte
+    // flags in runes mode. Only that file is quiet; ours still warn.
+    warningFilter: (warning) =>
+      !(warning.code === "const_tag_deprecated" && warning.filename?.includes(".svelte-kit/generated/")),
+  },
   kit: {
     adapter: adapter({
       fallback: "index.html",
