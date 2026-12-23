@@ -10,6 +10,10 @@
 //!   the installed app never touch each other's rclone. A pidfile lets the
 //!   next start end an rclone left behind by a crash, but only if it really
 //!   is our sidecar.
+//! - A watcher ends rclone as soon as the app is gone, even after
+//!   `kill -9`: a tiny shell that waits on a pipe whose other end only the
+//!   app holds. When the app dies, the system closes the pipe, and the
+//!   watcher ends rclone (only if that PID still runs our binary).
 
 use std::collections::VecDeque;
 use std::collections::hash_map::DefaultHasher;
@@ -36,6 +40,8 @@ const ERROR_LENGTH: usize = 4000;
 
 pub struct Daemon {
     child: Option<Child>,
+    /// Ends rclone when the app dies; see [`watch`].
+    watcher: Option<Child>,
     pub(super) socket: PathBuf,
     pidfile: PathBuf,
     log: Arc<Mutex<VecDeque<String>>>,
@@ -148,9 +154,17 @@ impl Daemon {
             });
         }
 
+        let watcher = match watch(child.id(), binary) {
+            Ok(watcher) => watcher,
+            Err(e) => {
+                let _ = child.kill();
+                let _ = child.wait();
+                return Err(e.into());
+            }
+        };
         let pidfile = run.join(format!("rclone-{me}.pid"));
         fs::write(&pidfile, format!("{} {}\n", child.id(), socket.display()))?;
-        let mut daemon = Daemon { child: Some(child), socket, pidfile, log, errors };
+        let mut daemon = Daemon { child: Some(child), watcher: Some(watcher), socket, pidfile, log, errors };
 
         let deadline = Instant::now() + READY_TIMEOUT;
         loop {
@@ -193,6 +207,12 @@ impl Daemon {
     /// removes the files, which an rclone started again in their place
     /// uses.
     pub fn stop(&mut self, quit: impl FnOnce(&Path)) {
+        // The watcher goes first: once rclone is gone, its PID may be
+        // someone else's.
+        if let Some(mut watcher) = self.watcher.take() {
+            let _ = watcher.kill();
+            let _ = watcher.wait();
+        }
         let Some(mut child) = self.child.take() else { return };
         {
             if child.try_wait().ok().flatten().is_none() {
@@ -216,6 +236,22 @@ impl Drop for Daemon {
     fn drop(&mut self) {
         self.stop(|_| ());
     }
+}
+
+/// Starts the watcher for rclone `pid`: it waits until its stdin closes,
+/// which happens when this process ends in any way, then ends `pid` if
+/// that still runs `binary`. Only the PID and the binary's path are
+/// arguments; nothing secret.
+fn watch(pid: u32, binary: &Path) -> std::io::Result<Child> {
+    Command::new("/bin/sh")
+        .args(["-c", r#"read _; [ "$(/bin/ps -o comm= -p "$1")" = "$2" ] && /bin/kill "$1""#, "umzug-watch"])
+        .arg(pid.to_string())
+        .arg(binary)
+        .env_clear()
+        .stdin(Stdio::piped())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
 }
 
 /// Creates `dir` (and parents) and makes it readable only by this user.

@@ -262,10 +262,16 @@ Einstellungen. Schlüssel, `latest.json` und Release: siehe
   gelistet (`BACKEND_PARAMS`). Neue rc-Befehle nur hier, mit
   Test und Freigabe (Regel 3 in `CLAUDE.md`).
 - **Ende:** Beim Beenden der App (`RunEvent::Exit`, z. B. ⌘Q) `core/quit`,
-  nach 2 s wird der Prozess beendet. Nach einem Absturz oder `kill` läuft
-  rclone weiter (macOS beendet Kinder nicht mit dem Elternprozess); der
-  nächste Start beendet es über `run/rclone-<app-pid>.pid`, aber nur, wenn
-  der Prozess wirklich der Sidecar ist. Dev-Build und installierte App
+  nach 2 s wird der Prozess beendet. macOS beendet Kinder nicht mit dem
+  Elternprozess; darum startet `Daemon::start` neben rclone einen Wächter
+  (`/bin/sh -c 'read _; …' umzug-watch <rclone-pid> <binary>`). Seine
+  stdin ist eine Pipe, deren anderes Ende nur die App hält. Stirbt die App,
+  auch per `kill -9`, schließt das System die Pipe, und der Wächter beendet
+  rclone, wenn die PID noch den Sidecar ausführt. `Daemon::stop` beendet
+  zuerst den Wächter, dann rclone. Als Rückfall beendet der nächste Start
+  ein übrig gebliebenes rclone über `run/rclone-<app-pid>.pid`, ebenfalls
+  nur, wenn der Prozess wirklich der Sidecar ist. Test:
+  `rclone_ends_when_the_app_is_killed` (ein Hilfsprozess spielt die App). Dev-Build und installierte App
   stören sich nicht, weil alle Dateien die PID der App im Namen tragen.
 - **Ausgaben:** rclones stderr liegt nur im Speicher (letzte 200 Zeilen,
   `log_tail`), für Fehlermeldungen, dazu die `ERROR :`-Zeilen für die
@@ -468,10 +474,12 @@ in `runs/<id>/` aktuell:
   `verified.json`, `results.jsonl` weg, `stage` `confirmed`).
 - `copy_start` ruft `run::go`: Fehlt `copied.json`, wird kopiert
   (`IgnoreExisting` überspringt Fertiges), sonst gleich geprüft.
-  `state.json` hält höchstens jede Sekunde die kopierten Bytes; damit
-  rechnet die Anzeige nach einem Neustart weiter (`core/stats-reset` zu
-  Beginn, damit nichts doppelt zählt; die angebrochene Datei zählt
-  ungefähr, gedeckelt auf 100 %).
+  `state.json` hält höchstens jede Sekunde die Bytes ganz kopierter
+  Dateien (`Progress::done_bytes`: `bytes` aus `core/stats` ohne die von
+  `transferring`). Damit rechnet die Anzeige nach einem Neustart weiter
+  (`core/stats-reset` zu Beginn). Eine angebrochene Datei beginnt beim
+  Fortsetzen von vorn und zählt darum erst, wenn sie fertig ist; so zählt
+  nach mehreren Unterbrechungen nichts doppelt.
 - Die Prüfung nimmt Prüfsummen aus `results.jsonl` (`verify::Checkpoint`,
   Schlüssel Seite + Pfad in NFC + Größe + Datum + Art) und liest nur den
   Rest. Eine angebrochene letzte Zeile wird übergangen. Am Ende wird die

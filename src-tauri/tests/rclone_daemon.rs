@@ -239,3 +239,60 @@ fn starts_again_after_rclone_was_killed() {
     assert!(again.call("core/version", json!({})).is_ok());
     assert_eq!(again.redactor().apply("x geheim-wert-123 y"), "x *** y", "the redactor is kept");
 }
+
+/// Plays the app for `rclone_ends_when_the_app_is_killed`: starts rclone,
+/// says its PID and waits to be killed. Runs only when asked by name.
+#[test]
+#[ignore = "helper: started by rclone_ends_when_the_app_is_killed"]
+fn helper_app_that_starts_rclone() {
+    let Ok(base) = std::env::var("UMZUG_TEST_BASE") else { return };
+    let rclone = Rclone::start(&sidecar(), Path::new(&base)).unwrap();
+    fs::write(Path::new(&base).join("rclone-pid.txt"), rclone.pid().unwrap().to_string()).unwrap();
+    std::thread::sleep(Duration::from_secs(60));
+}
+
+#[test]
+fn rclone_ends_when_the_app_is_killed() {
+    use std::process::Stdio;
+    let base = TempDir::new("watch");
+    let mut app = Command::new(std::env::current_exe().unwrap())
+        .args(["--exact", "helper_app_that_starts_rclone", "--ignored", "--test-threads=1"])
+        .env("UMZUG_TEST_BASE", &base.0)
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .unwrap();
+    let said = base.0.join("rclone-pid.txt");
+    let deadline = std::time::Instant::now() + Duration::from_secs(10);
+    let pid = loop {
+        if let Some(pid) = fs::read_to_string(&said).ok().and_then(|p| p.trim().parse::<u32>().ok()) {
+            break pid;
+        }
+        assert!(std::time::Instant::now() < deadline, "the helper did not start rclone");
+        std::thread::sleep(Duration::from_millis(50));
+    };
+    assert!(running(pid));
+
+    assert!(Command::new("/bin/kill").args(["-9", &app.id().to_string()]).status().unwrap().success());
+    app.wait().unwrap();
+    let deadline = std::time::Instant::now() + Duration::from_secs(3);
+    while running(pid) && std::time::Instant::now() < deadline {
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    assert!(!running(pid), "rclone {pid} still runs after the app was killed");
+}
+
+#[test]
+fn stopping_ends_the_watcher_too() {
+    let base = TempDir::new("watch-stop");
+    let rclone = Rclone::start(&sidecar(), &base.0).unwrap();
+    let watchers = || {
+        let out = Command::new("/usr/bin/pgrep").args(["-f", &format!("umzug-watch {} ", rclone.pid().unwrap())]).output().unwrap();
+        String::from_utf8_lossy(&out.stdout).lines().count()
+    };
+    assert_eq!(watchers(), 1);
+    let pid = rclone.pid().unwrap();
+    rclone.stop();
+    let out = Command::new("/usr/bin/pgrep").args(["-f", &format!("umzug-watch {pid} ")]).output().unwrap();
+    assert!(out.stdout.is_empty(), "the watcher is gone");
+}

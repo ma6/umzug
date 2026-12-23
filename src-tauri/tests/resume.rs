@@ -102,6 +102,8 @@ fn goes_on_after_rclone_was_killed_without_copying_twice() {
     assert!(!app.rclone.alive());
     let state = app.runs.state(&id).unwrap();
     assert_eq!(state.stage, Stage::Copying);
+    // Only files copied in full count, so nothing counts twice later.
+    assert!(state.copied_bytes <= done_before.len() as u64 * 4 * MB as u64, "{} bytes kept for {done_before:?}", state.copied_bytes);
     drop(app);
 
     // The app starts again and offers the run.

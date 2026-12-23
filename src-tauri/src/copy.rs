@@ -41,6 +41,11 @@ pub enum Phase {
 pub struct Progress {
     pub phase: Phase,
     pub bytes: u64,
+    /// Bytes of files copied in full: what `state.json` keeps. A file cut
+    /// off in the middle starts again from the beginning, so its bytes
+    /// would count twice after going on.
+    #[serde(skip)]
+    pub done_bytes: u64,
     pub total_bytes: u64,
     pub files: u64,
     pub total_files: u64,
@@ -236,6 +241,8 @@ impl Runner<'_> {
             // After a restart the bytes of the file that was cut off count
             // twice, so the sum is held at the total.
             self.progress.bytes = (self.base.0 + bytes).min(self.progress.total_bytes.max(bytes));
+            let started = stats["transferring"].as_array().map_or(0, |t| t.iter().filter_map(|f| f["bytes"].as_u64()).sum::<u64>());
+            self.progress.done_bytes = done_bytes(self.base.0, bytes, started, self.progress.total_bytes);
             let files = self.base.1 + stats["transfers"].as_u64().unwrap_or_default();
             self.progress.files = if self.progress.total_files > 0 { files.min(self.progress.total_files) } else { files };
             self.progress.speed = stats["speed"].as_f64().unwrap_or_default();
@@ -385,6 +392,7 @@ fn copy(
         progress: Progress {
             phase: Phase::Copying,
             bytes: base.0.min(job.bytes),
+            done_bytes: base.0.min(job.bytes),
             total_bytes: job.bytes,
             files: base.1,
             total_files: job.files,
@@ -467,6 +475,13 @@ fn copy(
     Ok(Outcome { paused: false, failures })
 }
 
+/// Bytes of files copied in full: what came before, plus this time's bytes
+/// without those of files still in transfer; never above the total.
+fn done_bytes(base: u64, bytes: u64, in_transfer: u64, total: u64) -> u64 {
+    let done = base + bytes.saturating_sub(in_transfer);
+    if total > 0 { done.min(total) } else { done }
+}
+
 fn paused(runner: &mut Runner, report: &mut dyn FnMut(&Progress)) -> Outcome {
     runner.progress.phase = Phase::Paused;
     runner.progress.slow = false;
@@ -478,6 +493,16 @@ fn paused(runner: &mut Runner, report: &mut dyn FnMut(&Progress)) -> Outcome {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn keeps_only_bytes_of_files_copied_in_full() {
+        use super::done_bytes;
+        // 30 MB before; now 12 MB moved, 5 MB of them in a file not done.
+        assert_eq!(done_bytes(30, 12, 5, 100), 37);
+        assert_eq!(done_bytes(30, 4, 5, 100), 30, "never below what came before");
+        assert_eq!(done_bytes(90, 20, 0, 100), 100, "never above the total");
+        assert_eq!(done_bytes(10, 5, 0, 0), 15, "total not known yet");
+    }
+
     use super::*;
 
     #[test]

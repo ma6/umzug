@@ -534,6 +534,7 @@ fn check(
     let mut progress = Progress {
         phase: Phase::Verifying,
         bytes: 0,
+        done_bytes: 0,
         total_bytes: 0,
         files: 0,
         total_files: 0,

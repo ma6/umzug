@@ -408,7 +408,7 @@ pub fn go(
                 let due = last.is_none_or(|at| at.elapsed() >= STATE_EVERY) || matches!(progress.phase, Phase::Paused | Phase::Done);
                 if copying && due {
                     last = Some(std::time::Instant::now());
-                    if let Err(e) = runs.set_copied(id, progress.bytes, progress.files) {
+                    if let Err(e) = runs.set_copied(id, progress.done_bytes, progress.files) {
                         eprintln!("run journal: {e}");
                     }
                 }
