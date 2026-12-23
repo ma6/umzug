@@ -8,7 +8,7 @@
   "places": {
     "title": "Your locations",
     "intro": "Locations are the accounts and folders Umzug copies between. A folder on your Mac is a safe way to try Umzug.",
-    "empty": "No locations yet. Connect your Nextcloud or add a folder on your Mac. OneDrive is coming soon.",
+    "empty": "No locations yet. Connect your OneDrive and your Nextcloud. To try Umzug, you can also add a folder on your Mac.",
     "addFolder": "Add a folder on your Mac…",
     "chooseFolder": "Choose a folder for Umzug",
     "kind": {
@@ -23,7 +23,8 @@
       "title": "Remove “{label}” from Umzug?",
       "message": "The folder and its files stay on your Mac. Umzug only forgets the entry.",
       "ok": "Remove",
-      "cancel": "Keep"
+      "cancel": "Keep",
+      "messageAccount": "Your account and all files in it stay as they are. Umzug only forgets the sign-in."
     },
     "added": "“{label}” added.",
     "already": "“{label}” is already in the list.",
@@ -39,7 +40,8 @@
     "provider": {
       "hetzner": "Hetzner Storage Share: Hetzner sets the limits for large files and long uploads, you cannot change them. Umzug checks before copying whether everything fits.",
       "magenta": "MagentaCLOUD: Telekom sets the limits for large files and long uploads, you cannot change them. Umzug checks before copying whether everything fits."
-    }
+    },
+    "connectOneDrive": "Connect OneDrive…"
   },
   "nextcloud": {
     "title": "Connect a Nextcloud",
@@ -141,5 +143,27 @@
       "signature": "The update is not signed correctly and was not installed. Download the new version as a .dmg from GitHub.",
       "other": "The update did not work. Try again later or download the new version as a .dmg from GitHub."
     }
+  },
+  "onedrive": {
+    "browser": {
+      "title": "Sign in with Microsoft",
+      "message": "Sign in with your Microsoft account in your browser and allow Umzug to read your files. Then it continues here by itself.",
+      "readOnly": "Umzug only asks to read. It changes nothing in your OneDrive.",
+      "reopen": "Open the Browser Again",
+      "waiting": "Umzug is waiting for you to sign in…"
+    },
+    "cancel": "Cancel",
+    "close": "Close",
+    "done": "“{label}” is connected.",
+    "error": {
+      "notSetUp": "This version of Umzug cannot connect OneDrive yet. Download the latest version.",
+      "unreachable": "Umzug cannot reach Microsoft. Check your internet connection and try again.",
+      "certificate": "The connection to Microsoft is not safe. This often happens on public Wi-Fi, for example in a hotel. Try another network.",
+      "business": "This is an account of a company, school or university. Umzug only copies from personal OneDrive accounts. Sign in with your personal Microsoft account.",
+      "denied": "Microsoft refused the sign-in. Start again and allow Umzug access.",
+      "expired": "Signing in took too long. Start again.",
+      "failed": "That did not work. Try again."
+    },
+    "retry": "Try Again"
   }
 }

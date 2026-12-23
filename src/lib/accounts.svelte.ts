@@ -77,7 +77,8 @@ class Places {
 
   async remove(place: Place): Promise<void> {
     this.error = null;
-    const confirmed = await ask(t("places.removeConfirm.message"), {
+    const message = place.kind === "local" ? "places.removeConfirm.message" : "places.removeConfirm.messageAccount";
+    const confirmed = await ask(t(message), {
       title: t("places.removeConfirm.title", { label: place.label }),
       kind: "info",
       okLabel: t("places.removeConfirm.ok"),

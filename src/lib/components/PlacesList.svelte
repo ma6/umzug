@@ -1,18 +1,26 @@
 <script lang="ts">
-  // The places Umzug copies between: for now folders on the Mac. Adding
-  // goes through the system's folder dialog; removing asks first and says
-  // that the folder itself stays.
+  // The places Umzug copies between: OneDrive, Nextcloud and folders on
+  // the Mac. Accounts are connected in the browser, folders through the
+  // system's folder dialog; removing asks first and says that the folder
+  // or account itself stays.
   import { onMount } from "svelte";
   import { isTauri } from "@tauri-apps/api/core";
   import { getCurrentWindow } from "@tauri-apps/api/window";
   import { t } from "$lib/i18n/index.svelte";
   import { displayPath, places } from "$lib/accounts.svelte";
   import { connect } from "$lib/nextcloud.svelte";
+  import { onedrive } from "$lib/onedrive.svelte";
   import NextcloudConnect from "./NextcloudConnect.svelte";
+  import OneDriveConnect from "./OneDriveConnect.svelte";
 
   onMount(() => {
     void places.load();
-    const stopLogins = connect.listen();
+    const stopNextcloud = connect.listen();
+    const stopOneDrive = onedrive.listen();
+    const stopLogins = () => {
+      stopNextcloud();
+      stopOneDrive();
+    };
     if (!isTauri()) return stopLogins;
     // A folder may have been moved in the Finder meanwhile.
     const stop = getCurrentWindow().onFocusChanged(({ payload: focused }) => {
@@ -73,11 +81,17 @@
     <p class="places__error" role="alert">{places.error}</p>
   {/if}
 
+  <OneDriveConnect />
   <NextcloudConnect />
 
-  {#if connect.phase.name === "idle"}
+  {#if connect.phase.name === "idle" && onedrive.phase.name === "idle"}
     <div class="places__actions">
-      <button class="button button--primary" type="button" onclick={() => connect.open()}>
+      {#if onedrive.available}
+        <button class="button button--primary" type="button" onclick={() => void onedrive.start()}>
+          {t("places.connectOneDrive")}
+        </button>
+      {/if}
+      <button class={["button", !onedrive.available && "button--primary"]} type="button" onclick={() => connect.open()}>
         {t("places.connectNextcloud")}
       </button>
       <button class="button" type="button" onclick={() => void places.addFolder()}>

@@ -49,7 +49,7 @@ Windows, Linux and Intel Macs are planned.
 
 | Provider | As source | As destination |
 |---|---|---|
-| OneDrive (personal Microsoft account) | planned first | planned next |
+| OneDrive (personal Microsoft account) | in the works | planned next |
 | Nextcloud (your own server or a provider) | planned next | available |
 | A folder on your Mac | available | available |
 
@@ -107,6 +107,26 @@ runs straight from the `.dmg`, drag it to Applications first.
 <!-- How to use the app, one section per task. Use the English terms from
      docs/sprache.md and en.json exactly as they appear in the app. -->
 
+### Connect OneDrive
+
+1. In the main window, click **Connect OneDrive…**.
+2. Your browser opens Microsoft’s sign-in. Sign in with your personal
+   Microsoft account and allow Umzug to read your files. Umzug continues by
+   itself and lists the account.
+
+You never type your password into Umzug. Microsoft gives Umzug a sign-in
+token, which goes straight into your macOS keychain. Umzug only asks to
+**read** your files: even Microsoft would refuse if it tried to change,
+move or delete anything in your OneDrive. You can revoke the access at
+[account.live.com/consent/Manage](https://account.live.com/consent/Manage).
+To sign in again, connect the same account once more; Umzug replaces the
+old token. You can connect several OneDrive accounts.
+
+Only personal Microsoft accounts work (Outlook.com, Hotmail, Live, or the
+address you use for Microsoft 365 Family or Personal). An account of a
+company, school or university (OneDrive for Business, SharePoint) is not
+supported; Umzug says so after the sign-in.
+
 ### Connect a Nextcloud
 
 1. In the main window, click **Connect a Nextcloud…**.
@@ -160,7 +180,10 @@ has to be downloaded during the move, which is slow and may fail.
   new token goes back to the keychain.
 - Umzug talks only to the providers you connect and, for updates, to
   GitHub. To connect a Nextcloud, it asks your Nextcloud who you are, how
-  much space you have and which file names it allows.
+  much space you have and which file names it allows. To connect OneDrive,
+  you sign in at Microsoft in your browser, which sends you back to Umzug
+  on your own Mac (`http://localhost`); Umzug then asks Microsoft for your
+  name, address and which OneDrive it is.
 - At launch, it asks GitHub whether there is a new version
   (`latest.json` of the newest release). Nothing about you is sent. Turn it
   off under **Settings → Updates**. Updates are signed; Umzug installs only

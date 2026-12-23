@@ -8,7 +8,7 @@
   "places": {
     "title": "Deine Speicherorte",
     "intro": "Speicherorte sind die Konten und Ordner, zwischen denen Umzug kopiert. Mit einem Ordner auf deinem Mac kannst du Umzug gefahrlos ausprobieren.",
-    "empty": "Noch keine Speicherorte. Verbinde deine Nextcloud oder füge einen Ordner auf deinem Mac hinzu. OneDrive kommt bald dazu.",
+    "empty": "Noch keine Speicherorte. Verbinde dein OneDrive und deine Nextcloud. Zum Ausprobieren kannst du auch einen Ordner auf deinem Mac hinzufügen.",
     "addFolder": "Ordner auf deinem Mac hinzufügen …",
     "chooseFolder": "Ordner für Umzug wählen",
     "kind": {
@@ -23,7 +23,8 @@
       "title": "„{label}“ aus Umzug entfernen?",
       "message": "Der Ordner und seine Dateien bleiben auf deinem Mac. Umzug vergisst nur den Eintrag.",
       "ok": "Entfernen",
-      "cancel": "Behalten"
+      "cancel": "Behalten",
+      "messageAccount": "Dein Konto und alle Dateien darin bleiben, wie sie sind. Umzug vergisst nur die Anmeldung."
     },
     "added": "„{label}“ hinzugefügt.",
     "already": "„{label}“ ist schon in der Liste.",
@@ -39,7 +40,8 @@
     "provider": {
       "hetzner": "Hetzner Storage Share: Grenzen für große Dateien und lange Uploads legt Hetzner fest, du kannst sie nicht ändern. Umzug prüft vor dem Kopieren, ob alles durchgeht.",
       "magenta": "MagentaCLOUD: Grenzen für große Dateien und lange Uploads legt die Telekom fest, du kannst sie nicht ändern. Umzug prüft vor dem Kopieren, ob alles durchgeht."
-    }
+    },
+    "connectOneDrive": "OneDrive verbinden …"
   },
   "nextcloud": {
     "title": "Nextcloud verbinden",
@@ -141,5 +143,27 @@
       "signature": "Das Update ist nicht richtig signiert und wurde nicht installiert. Lade die neue Version als .dmg von GitHub.",
       "other": "Das Update hat nicht geklappt. Versuch es später noch einmal oder lade die neue Version als .dmg von GitHub."
     }
+  },
+  "onedrive": {
+    "browser": {
+      "title": "Bei Microsoft anmelden",
+      "message": "Melde dich im Browser mit deinem Microsoft-Konto an und erlaube Umzug, deine Dateien zu lesen. Danach geht es hier von selbst weiter.",
+      "readOnly": "Umzug bittet nur ums Lesen. In deinem OneDrive ändert es nichts.",
+      "reopen": "Browser noch einmal öffnen",
+      "waiting": "Umzug wartet auf deine Anmeldung …"
+    },
+    "cancel": "Abbrechen",
+    "close": "Schließen",
+    "done": "„{label}“ ist verbunden.",
+    "error": {
+      "notSetUp": "Diese Version von Umzug kann OneDrive noch nicht verbinden. Lade die neueste Version.",
+      "unreachable": "Umzug erreicht Microsoft nicht. Prüfe deine Internetverbindung und versuche es noch einmal.",
+      "certificate": "Die Verbindung zu Microsoft ist nicht sicher. Das passiert oft in öffentlichen WLANs, z. B. im Hotel. Versuche es in einem anderen Netz.",
+      "business": "Das ist ein Konto einer Firma, Schule oder Uni. Umzug kopiert nur aus privaten OneDrive-Konten. Melde dich mit deinem privaten Microsoft-Konto an.",
+      "denied": "Microsoft hat die Anmeldung abgelehnt. Starte sie noch einmal und erlaube Umzug den Zugriff.",
+      "expired": "Die Anmeldung hat zu lange gedauert. Starte sie noch einmal.",
+      "failed": "Das hat nicht geklappt. Versuche es noch einmal."
+    },
+    "retry": "Noch einmal versuchen"
   }
 }
