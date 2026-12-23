@@ -428,6 +428,14 @@
       "missingRun": "Zu diesem Umzug gibt es keinen Bericht. Starte einen Umzug, dann entsteht am Ende ein Bericht.",
       "unavailable": "Umzug ist noch nicht bereit. Warte einen Moment und versuch es noch einmal.",
       "failed": "Der Bericht ließ sich nicht sichern. Wähle einen anderen Ort und versuch es noch einmal."
-    }
+    },
+    "share": "Bericht weitergeben …",
+    "shareText": "Der Bericht enthält die Namen deiner Dateien, aber keine Passwörter. Du kannst ihn per Mail oder Nachricht an jemanden schicken, der dir hilft."
+  },
+  "quit": {
+    "title": "Umzug beenden?",
+    "text": "Umzug kopiert gerade. Wenn du Umzug beendest, wird der Umzug pausiert, und du kannst später weitermachen.",
+    "ok": "Pausieren und beenden",
+    "cancel": "Weiterkopieren"
   }
 }

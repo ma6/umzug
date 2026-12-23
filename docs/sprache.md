@@ -138,6 +138,8 @@ auftauchen.
 | Prüfen | check | Vergleich jeder kopierten Datei mit der Quelle (Größe, Prüfsumme) |
 | Prüfsumme | checksum | Fingerabdruck des Inhalts einer Datei |
 | Bericht | report | Ergebnis eines Laufs: kopiert, übersprungen, fehlgeschlagen |
+| Bericht weitergeben | share report | öffnet das Teilen-Menü von macOS mit dem Bericht, um jemanden um Hilfe zu bitten |
+| Pausieren und beenden / Weiterkopieren | pause and quit / keep copying | die Knöpfe der Nachfrage, wenn man Umzug während des Kopierens beendet |
 | Bericht sichern | save report | speichert den Bericht als Markdown und CSV an einem Ort, den die Person wählt |
 | Kopiert und geprüft / War schon da / Übersprungen / Nicht kopiert / Im Ziel anders / Fehlt im Ziel / Nicht geprüft | copied and checked / already there / skipped / not copied / different in the destination / missing in the destination / not checked | die Kategorien im Bericht, Probleme zuerst |
 | Fortsetzen | resume | einen unterbrochenen Lauf weiterführen, ohne Kopiertes erneut zu übertragen |

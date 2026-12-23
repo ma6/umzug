@@ -113,6 +113,19 @@ class Report {
     announce(this.saved ? savedText(this.saved) : (this.error ?? ""));
   }
 
+  /** Opens the share menu of macOS below `button`. */
+  async share(button: HTMLElement): Promise<void> {
+    if (!this.run) return;
+    this.error = null;
+    const r = button.getBoundingClientRect();
+    try {
+      await invoke("report_share", { run: this.run, lang: i18n.locale, anchor: { x: r.x, y: r.y, width: r.width, height: r.height } });
+    } catch (error) {
+      this.error = reportErrorText(error);
+      announce(this.error);
+    }
+  }
+
   async reveal(): Promise<void> {
     if (this.saved) await revealItemInDir(this.saved.markdown);
   }

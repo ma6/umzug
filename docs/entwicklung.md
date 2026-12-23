@@ -567,6 +567,23 @@ rclone, und lässt sich daher jederzeit neu bauen:
   `the_report_goes_to_the_destination_like_a_file`). Scheitert es, meldet
   `copy://end` `reportInDestFailed`, der Lauf gilt trotzdem als fertig.
 
+## Teilen und Beenden
+
+- **Bericht weitergeben** (`share.rs`, nur macOS): `report_share(run, lang,
+  anchor)` schreibt den Bericht als `Umzug-Bericht <Datum> <HH-MM>.md` und
+  `.csv` nach `runs/<id>/teilen/` und zeigt einen
+  `NSSharingServicePicker` mit beiden Dateien, unter dem Knopf (`anchor` in
+  CSS-Pixeln; der `WKWebView` aus `with_webview` ist gespiegelt, also
+  passen sie direkt). `objc2`, `objc2-foundation` und `objc2-app-kit` sind
+  dafür direkte Abhängigkeiten, schon im Baum durch Tauri. Der Picker wird
+  bis zum nächsten gehalten (AppKit hält ihn nicht selbst).
+- **Beenden während des Kopierens:** `RunEvent::ExitRequested` hält ⌘Q an,
+  solange `CopyState` einen Lauf hat, und schickt `app://quit-requested`
+  ans Hauptfenster; die rote Taste hält `onCloseRequested` an. Beides fragt
+  (`quit.svelte.ts`). „Pausieren und beenden“: `copy_pause`, bis 5 s auf
+  `copy://end` warten, dann `app_quit` (setzt `QuitAllowed`, `app.exit(0)`).
+  Der Updater fragt ebenso (`updater.busy`) und pausiert vor dem Neustart.
+
 ## Zugangsdaten
 
 Passwörter und Tokens liegen nur im Schlüsselbund (Regel 6 in `CLAUDE.md`).

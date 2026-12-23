@@ -52,3 +52,8 @@ strip = true
 [target.'cfg(target_os = "macos")'.dependencies]
 window-vibrancy = "0.8.1"
 security-framework = "3"
+# The share menu for the report (share.rs). Already in the tree through
+# Tauri: same versions, only more features.
+objc2 = "0.6"
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSArray", "NSString", "NSURL", "NSGeometry"] }
+objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSSharingService", "NSView", "NSResponder"] }

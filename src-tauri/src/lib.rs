@@ -9,6 +9,7 @@ pub mod rclone;
 pub mod report;
 pub mod run;
 pub mod secrets;
+mod share;
 pub mod verify;
 
 use std::sync::{Arc, Mutex};
@@ -798,6 +799,49 @@ async fn report_save(
     .await
 }
 
+/// Opens the share menu of macOS for the report, below the button at
+/// `anchor`: the two files with a readable name, written for this.
+#[tauri::command]
+async fn report_share(
+    app: AppHandle,
+    state: State<'_, AccountsState>,
+    rclone: State<'_, RcloneState>,
+    runs: State<'_, RunsState>,
+    run: String,
+    lang: String,
+    anchor: share::Anchor,
+) -> Result<(), String> {
+    let accounts = accounts_of(&state)?;
+    let runs = runs_of(&runs)?;
+    let rclone = rclone.get().map_err(|_| "unavailable".to_owned())?;
+    let files = blocking(move || {
+        let lang = menu::Lang::parse(&lang);
+        let r = report::build(&runs, &accounts, rclone.redactor(), &run, lang).map_err(key)?;
+        let when = r.finished.unwrap_or_else(run::now);
+        let dir = runs.file(&run, "teilen").map_err(|_| "missingRun".to_owned())?;
+        std::fs::create_dir_all(&dir).map_err(|_| "failed".to_owned())?;
+        let path = dir.join(format!("{}.md", report::dest_name(when)));
+        let (md, csv) = report::save(&r, rclone.redactor(), &path, true, lang).map_err(key)?;
+        Ok::<_, String>(vec![md, csv])
+    })
+    .await?;
+    share::share(&app, files, anchor).map_err(|e| {
+        eprintln!("share: {e}");
+        "failed".to_owned()
+    })
+}
+
+/// Set once the person agreed to quit while a move was copying.
+#[derive(Default)]
+struct QuitAllowed(std::sync::atomic::AtomicBool);
+
+/// Quits after the interface paused the move (see `app://quit-requested`).
+#[tauri::command]
+fn app_quit(app: AppHandle, allowed: State<'_, QuitAllowed>) {
+    allowed.0.store(true, std::sync::atomic::Ordering::Relaxed);
+    app.exit(0);
+}
+
 /// Pauses the copying run; `copy://end` follows with `paused`.
 #[tauri::command]
 fn copy_pause(copying: State<'_, CopyState>) {
@@ -944,6 +988,7 @@ pub fn run() {
         .manage(NextcloudLogin::default())
         .manage(OneDriveLogin::default())
         .manage(CopyState::default())
+        .manage(QuitAllowed::default())
         .setup(|app| {
             app.manage(load_accounts(app.handle()));
             app.manage(RunsState(app.path().app_data_dir().ok().map(|dir| Arc::new(run::Runs::new(dir.join("runs"))))));
@@ -1003,11 +1048,23 @@ pub fn run() {
             copy_pause,
             copy_status,
             report_view,
-            report_save
+            report_save,
+            report_share,
+            app_quit
         ])
         .build(tauri::generate_context!())
         .expect("error while building tauri application")
         .run(|app, event| {
+            // Quitting while a move copies asks first (the main window does).
+            if let RunEvent::ExitRequested { api, .. } = &event {
+                use tauri::Emitter;
+                let copying = app.state::<CopyState>().0.lock().expect("copy lock").is_some();
+                let allowed = app.state::<QuitAllowed>().0.load(std::sync::atomic::Ordering::Relaxed);
+                if copying && !allowed && app.get_webview_window("main").is_some() {
+                    api.prevent_exit();
+                    let _ = app.emit_to("main", "app://quit-requested", ());
+                }
+            }
             if let RunEvent::Exit = event {
                 sync_tokens(app);
                 let status = std::mem::replace(

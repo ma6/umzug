@@ -260,6 +260,19 @@ The report contains the names of your files, but no passwords or sign-in
 tokens. A copy of the latest report of each move stays in Umzug’s data
 folder (`~/Library/Application Support/com.martin-gude.umzug/runs/`).
 
+### Ask for help
+
+If something is unclear, click **Share Report…** in the report. The share
+menu of macOS opens (Mail, Messages, AirDrop …) with both report files, so
+you can send them to someone who helps you. The report contains the names
+of your files, but no passwords or sign-in tokens.
+
+### Quit while copying
+
+If you close the window or quit Umzug while it copies, Umzug asks first.
+**Pause and Quit** pauses the move cleanly; the next time you open Umzug,
+it offers to continue. **Keep Copying** goes on.
+
 ### Add a folder on your Mac
 
 A folder on your Mac can be the source or the destination of a move. It is

@@ -18,6 +18,8 @@
   import StepList from "$lib/components/StepList.svelte";
   import { wizard } from "$lib/wizard.svelte";
   import { resume } from "$lib/resume.svelte";
+  import { copying } from "$lib/copy.svelte";
+  import { askToQuit, mayQuit } from "$lib/quit.svelte";
 
   function openSettings() {
     void invoke("open_settings", { title: t("settings.title") });
@@ -43,6 +45,12 @@
       listen("menu://open-about", openAbout),
       listen(UPDATE_FOUND, () => void updater.check(true)),
       listen(UPDATE_INSTALL, () => void installFromSettings()),
+      listen("app://quit-requested", () => void askToQuit()),
+      getCurrentWindow().onCloseRequested((event) => {
+        if (mayQuit()) return;
+        event.preventDefault();
+        void askToQuit();
+      }),
     ];
     // A move that stopped before its end is offered on the start screen.
     void resume.check();
@@ -53,9 +61,9 @@
     return () => stops.forEach((stop) => void stop.then((f) => f()));
   });
 
-  // Tell the updater about work a restart would lose:
-  // updater.busy = () => (running ? "running" : unsaved ? "unsaved" : null);
-  // updater.beforeRestart = async () => { await save(); };
+  // A restart for an update pauses the move first; it goes on afterwards.
+  updater.busy = () => (copying.status === "copying" ? "running" : null);
+  updater.beforeRestart = () => copying.pauseAndWait();
 </script>
 
 <div class="layout">

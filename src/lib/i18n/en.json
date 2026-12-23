@@ -428,6 +428,14 @@
       "missingRun": "There is no report for this move. Start a move, and a report is made at the end.",
       "unavailable": "Umzug is not ready yet. Wait a moment and try again.",
       "failed": "The report could not be saved. Choose another place and try again."
-    }
+    },
+    "share": "Share Report…",
+    "shareText": "The report contains the names of your files, but no passwords. You can send it by mail or message to someone who helps you."
+  },
+  "quit": {
+    "title": "Quit Umzug?",
+    "text": "Umzug is copying. If you quit Umzug, the move is paused, and you can continue later.",
+    "ok": "Pause and Quit",
+    "cancel": "Keep Copying"
   }
 }

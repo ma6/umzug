@@ -135,6 +135,16 @@ class CopyState {
     await invoke("copy_pause");
   }
 
+  /** Pauses and waits until the run has stopped, at most `ms`. */
+  async pauseAndWait(ms = 5000): Promise<void> {
+    if (this.status !== "copying") return;
+    await this.pause();
+    const until = Date.now() + ms;
+    while (this.status === "copying" && Date.now() < until) {
+      await new Promise((done) => setTimeout(done, 100));
+    }
+  }
+
   #end(end: CopyEnd): void {
     if (end.run !== this.run) return;
     this.failures = end.failures;

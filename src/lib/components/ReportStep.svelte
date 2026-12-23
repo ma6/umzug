@@ -8,6 +8,9 @@
   import { choice } from "$lib/choose.svelte";
   import { PROBLEMS, report, savedText } from "$lib/report.svelte";
   import { wizard } from "$lib/wizard.svelte";
+  import { detectPlatform } from "$lib/platform";
+
+  const canShare = detectPlatform() === "macos";
 
   const size = (bytes: number) => formatFileSize(bytes, i18n.locale);
   const count = (n: number) => formatNumber(n, i18n.locale, 0);
@@ -90,6 +93,9 @@
       <p class="text-secondary">{t("report.saveText")}</p>
       <div class="report__save">
         <button class="button button--primary" type="button" onclick={() => void report.save()}>{t("report.save")}</button>
+        {#if canShare}
+          <button class="button" type="button" onclick={(event) => void report.share(event.currentTarget)}>{t("report.share")}</button>
+        {/if}
         {#if report.saved}
           <button class="button" type="button" onclick={() => void report.reveal()}>{t("report.reveal")}</button>
         {/if}
@@ -99,7 +105,7 @@
           <p>{savedText(report.saved)}</p>
         {/if}
       </div>
-      <p class="text-secondary">{t("report.noSecrets")}</p>
+      <p class="text-secondary">{t(canShare ? "report.shareText" : "report.noSecrets")}</p>
     </div>
   {/if}
 
