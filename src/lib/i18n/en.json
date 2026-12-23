@@ -147,14 +147,14 @@
   "onedrive": {
     "intro": {
       "title": "Connect OneDrive",
-      "browser": "Your browser opens in a moment. Sign in with Microsoft there.",
-      "rclone": "Microsoft then asks whether “rclone” may read your files. rclone is the program inside Umzug that does the copying. That is why it says “rclone” and not “Umzug”. Click “Accept”.",
+      "browser": "Your browser will open. Sign in with Microsoft there.",
+      "rclone": "Microsoft then asks whether “rclone” may read your files. That is the program inside Umzug that copies. Click “Accept”.",
       "go": "Continue to Microsoft"
     },
     "browser": {
       "title": "Sign in with Microsoft",
       "message": "Sign in with your personal Microsoft account in your browser. Umzug then goes on by itself.",
-      "readOnly": "Umzug only asks to read. It changes nothing in your OneDrive.",
+      "readOnly": "Umzug only reads and changes nothing in your OneDrive.",
       "reopen": "Open the Browser Again",
       "waiting": "Umzug is waiting for you to sign in…",
       "rclone": "At Microsoft, click “Accept” when it asks about “rclone”."

@@ -147,14 +147,14 @@
   "onedrive": {
     "intro": {
       "title": "OneDrive verbinden",
-      "browser": "Gleich öffnet sich dein Browser. Dort meldest du dich bei Microsoft an.",
-      "rclone": "Microsoft fragt dich dann, ob „rclone“ deine Dateien lesen darf. rclone ist das Programm in Umzug, das kopiert. Darum steht dort „rclone“ und nicht „Umzug“. Klick auf „Annehmen“.",
+      "browser": "Gleich öffnet sich dein Browser. Melde dich dort bei Microsoft an.",
+      "rclone": "Microsoft fragt dann, ob „rclone“ deine Dateien lesen darf. Das ist das Programm in Umzug, das kopiert. Klick auf „Annehmen“.",
       "go": "Weiter zu Microsoft"
     },
     "browser": {
       "title": "Bei Microsoft anmelden",
       "message": "Melde dich im Browser mit deinem privaten Microsoft-Konto an. Danach geht es hier von selbst weiter.",
-      "readOnly": "Umzug bittet nur ums Lesen. In deinem OneDrive ändert es nichts.",
+      "readOnly": "Umzug liest nur und ändert nichts in deinem OneDrive.",
       "reopen": "Browser noch einmal öffnen",
       "waiting": "Umzug wartet auf deine Anmeldung …",
       "rclone": "Klick bei Microsoft auf „Annehmen“, wenn es nach „rclone“ fragt."
