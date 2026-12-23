@@ -55,8 +55,8 @@ gh label create später --color C5DEF5 --description "bewusst zurückgestellt"
 
 - [x] Repo-Einstellungen: Wiki und Projects aus, Pull Requests aus,
       Issues nur für Collaborators (siehe `CONTRIBUTING.md`)
-- [ ] Security → Private vulnerability reporting an (siehe `SECURITY.md`)
-- [ ] Vor dem ersten Release: Repo öffentlich, sonst können installierte
+- [x] Security → Private vulnerability reporting an (siehe `SECURITY.md`)
+- [x] Vor dem ersten Release: Repo öffentlich, sonst können installierte
       Apps `latest.json` nicht laden und Homebrew die `.dmg` nicht
 
 ## 5. Signatur und Updates (vor dem ersten Release)
