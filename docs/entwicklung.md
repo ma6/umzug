@@ -356,6 +356,12 @@ spätere nur über „Weiter“.
 - Standard-Ziel ist ein neuer Ordner oben im Ziel, „Aus OneDrive“ bzw.
   „From OneDrive“ in der Sprache der Oberfläche, nummeriert, falls es ihn
   schon gibt (`freeName`). rclone legt ihn erst beim Kopieren an.
+- Das Ziel wählt `choice.destKind`: `new` (neuer Ordner, Standard), `top`
+  (direkt auf die oberste Ebene, Ordner `""`, 1:1 wie in der Quelle) oder
+  `own` (ein gewählter Ordner; „Weiter“ erst mit einem Ordner). Wer im
+  Ordnerdialog oben bleibt, landet bei `top`. Ein letzter Plan mit `""`
+  wählt beim nächsten Mal wieder `top`. Was im Ziel schon liegt, zeigt die
+  Vorschau wie sonst auch.
 - `run_create(source, dest)` prüft mit `run::check`: Beide Konten gibt es,
   Ordnernamen sind schlicht (kein `..`), und keine Seite liegt in der
   anderen. Verglichen wird je Speicher: dieselbe Nextcloud-Adresse,

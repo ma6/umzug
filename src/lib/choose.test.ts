@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { folderParts, freeName, planErrorText, reachErrorText } from "./choose.svelte";
+import { destFolder, folderParts, freeName, planErrorText, reachErrorText } from "./choose.svelte";
+
+describe("destFolder", () => {
+  it("gives the folder for each kind of choice", () => {
+    expect(destFolder("new", "Aus OneDrive", "Fotos")).toBe("Aus OneDrive");
+    expect(destFolder("top", "Aus OneDrive", "Fotos")).toBe("");
+    expect(destFolder("own", "Aus OneDrive", "Fotos")).toBe("Fotos");
+  });
+});
 
 describe("freeName", () => {
   it("keeps a free name and numbers a taken one", () => {

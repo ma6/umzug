@@ -194,6 +194,8 @@
     "otherFolder": "Choose Another Folder…",
     "newFolder": "Into a new folder “{name}”",
     "newFolderHint": "Recommended: nothing gets mixed with what is already there.",
+    "topLevel": "Straight into “{name}”, on the same level as in the source",
+    "topLevelHint": "Your folders arrive 1:1 as in the source, next to what is already in the destination. The preview shows what is there already, and Umzug overwrites nothing without your choice.",
     "ownFolder": "Into a folder you choose",
     "newName": "From {name}",
     "saved": "Choice saved.",

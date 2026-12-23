@@ -170,10 +170,14 @@ replaces the old app password.
 1. Once you have at least two locations, click **Continue**.
 2. Under **From**, choose the location and, with **Choose Folder…**, a
    folder in it. Without a folder, Umzug copies **Everything**.
-3. Under **To**, choose the destination. By default Umzug copies into a
-   new folder at its top level, for example “From OneDrive”, so nothing
-   gets mixed with what is already there. You can choose another folder
-   instead.
+3. Under **To**, choose the destination and where in it:
+   - **Into a new folder** at its top level, for example “From OneDrive”
+     (the default), so nothing gets mixed with what is already there.
+   - **Straight into** the destination: your folders arrive 1:1 on the
+     same level as in the source, next to what is already there. The
+     preview shows what exists already; nothing is overwritten unless you
+     choose so.
+   - **Into a folder you choose.**
 4. Click **Continue**. Umzug refuses a destination inside the folder being
    copied, and the other way round.
 

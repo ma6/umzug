@@ -123,6 +123,7 @@ auftauchen.
 | Entfernen (Speicherort) | remove | nimmt den Eintrag aus Umzug; der Ordner, das Konto und alle Dateien bleiben |
 | Vorschau | preview | Übersicht vor dem Kopieren: Anzahl, Größe, Platz im Ziel, Probleme |
 | Kopieren | copy | der eigentliche Lauf; nie „synchronisieren“ |
+| Direkt in „<Name>“ | straight into “<name>” | Ziel ist die oberste Ebene eines Speicherorts, 1:1 auf derselben Ebene; nie „Root“ oder „oberste Ebene“ in der Oberfläche |
 | Gründlich / Schnell / Byte für Byte | thorough / quick / byte for byte | Stufen der Prüfung nach dem Kopieren; „Gründlich“ ist empfohlen |
 | Prüfsumme | checksum | Fingerabdruck einer Datei; gleiche Prüfsumme heißt gleicher Inhalt |
 | Pausieren / Weitermachen | pause / continue copying | hält den Lauf an / setzt ihn fort; Fertiges wird nicht noch einmal übertragen |

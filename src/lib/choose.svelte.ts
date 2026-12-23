@@ -94,11 +94,22 @@ export class FolderBrowser {
   }
 }
 
+/** Where in the destination: a new folder, its top level, or a folder
+ * the person picks. */
+export type DestKind = "new" | "top" | "own";
+
+/** The destination folder for a kind of choice; "" is the top level. */
+export function destFolder(kind: DestKind, newName: string, own: string): string {
+  if (kind === "new") return newName;
+  if (kind === "top") return "";
+  return own;
+}
+
 class Choice {
   source = $state<Side>({ account: "", folder: "" });
   destAccount = $state("");
-  /** True: a new folder at the top of the destination (the default). */
-  newFolder = $state(true);
+  /** A new folder at the top of the destination is the default. */
+  destKind = $state<DestKind>("new");
   newName = $state("");
   destFolder = $state("");
   error = $state<string | null>(null);
@@ -106,7 +117,7 @@ class Choice {
   plan = $state<RunPlan | null>(null);
 
   get dest(): Side {
-    return { account: this.destAccount, folder: this.newFolder ? this.newName : this.destFolder };
+    return { account: this.destAccount, folder: destFolder(this.destKind, this.newName, this.destFolder) };
   }
 
   /** Fills in a sensible start: the last plan, or OneDrive → Nextcloud. */
@@ -119,7 +130,7 @@ class Choice {
       this.source = { ...latest.source };
       this.destAccount = latest.dest.account;
       this.destFolder = latest.dest.folder;
-      this.newFolder = false;
+      this.destKind = latest.dest.folder ? "own" : "top";
       this.newName = latest.dest.folder;
       return;
     }
@@ -141,7 +152,7 @@ class Choice {
     const base = t("choose.newName", { name: shortName(source) });
     const taken = await invoke<string[]>("folders_list", { account: this.destAccount, folder: "" }).catch(() => []);
     this.newName = freeName(base, taken);
-    this.newFolder = true;
+    this.destKind = "new";
   }
 
   async save(): Promise<RunPlan | null> {

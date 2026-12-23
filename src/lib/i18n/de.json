@@ -194,6 +194,8 @@
     "otherFolder": "Anderen Ordner wählen …",
     "newFolder": "In einen neuen Ordner „{name}“",
     "newFolderHint": "Empfohlen: So mischt sich nichts mit dem, was schon da ist.",
+    "topLevel": "Direkt in „{name}“, auf derselben Ebene wie in der Quelle",
+    "topLevelHint": "Deine Ordner kommen 1:1 so an wie in der Quelle. Sie liegen dann neben dem, was im Ziel schon ist. Was es dort schon gibt, zeigt dir die Vorschau, und Umzug überschreibt nichts ohne deine Wahl.",
     "ownFolder": "In einen Ordner, den du wählst",
     "newName": "Aus {name}",
     "saved": "Auswahl gespeichert.",

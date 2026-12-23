@@ -1,7 +1,8 @@
 <script lang="ts">
   // Step 2: what goes where. A source (location and folder) and a
   // destination; by default a new folder at the top of the destination,
-  // so nothing gets mixed with what is there.
+  // so nothing gets mixed with what is there. Or straight into its top
+  // level (1:1 on the same level), or a folder the person picks.
   import { onMount } from "svelte";
   import { t } from "$lib/i18n/index.svelte";
   import { places } from "$lib/accounts.svelte";
@@ -86,18 +87,25 @@
     </div>
     <div class="options" role="radiogroup" aria-label={t("choose.folder")}>
       <label class="option">
-        <input type="radio" name="dest-kind" value={true} bind:group={choice.newFolder} />
+        <input type="radio" name="dest-kind" value="new" bind:group={choice.destKind} />
         <span>
           {t("choose.newFolder", { name: choice.newName })}
           <span class="field__hint">{t("choose.newFolderHint")}</span>
         </span>
       </label>
       <label class="option">
-        <input type="radio" name="dest-kind" value={false} bind:group={choice.newFolder} />
-        <span>{t("choose.ownFolder")}{#if !choice.newFolder}: <span class="selectable">{folderText(choice.destFolder)}</span>{/if}</span>
+        <input type="radio" name="dest-kind" value="top" bind:group={choice.destKind} />
+        <span>
+          {t("choose.topLevel", { name: labelOf(choice.destAccount) })}
+          <span class="field__hint">{t("choose.topLevelHint")}</span>
+        </span>
+      </label>
+      <label class="option">
+        <input type="radio" name="dest-kind" value="own" bind:group={choice.destKind} />
+        <span>{t("choose.ownFolder")}{#if choice.destKind === "own" && choice.destFolder}: <span class="selectable">{folderText(choice.destFolder)}</span>{/if}</span>
       </label>
     </div>
-    {#if !choice.newFolder}
+    {#if choice.destKind === "own"}
       <div>
         <button class="button" type="button" disabled={!choice.destAccount} onclick={() => (picking = "dest")}>
           {t("choose.otherFolder")}
@@ -111,7 +119,8 @@
         start={choice.destFolder}
         onchoose={(folder) => {
           choice.destFolder = folder;
-          choice.newFolder = false;
+          // The top level has its own choice.
+          choice.destKind = folder ? "own" : "top";
           picking = null;
         }}
         oncancel={() => (picking = null)}
@@ -128,7 +137,7 @@
     <button
       class="button button--primary"
       type="button"
-      disabled={choice.busy || !choice.source.account || !choice.destAccount}
+      disabled={choice.busy || !choice.source.account || !choice.destAccount || (choice.destKind === "own" && !choice.destFolder)}
       onclick={() => void next()}
     >
       {t("wizard.next")}

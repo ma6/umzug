@@ -496,6 +496,21 @@ mod tests {
     }
 
     #[test]
+    fn copies_to_the_top_level_of_another_place_only() {
+        let f = fixture("top");
+        let nc = nextcloud(&f.accounts, "soeren");
+        let other = nextcloud(&f.accounts, "lucja");
+        let mac = f.accounts.add_folder(&f.dir.join("mac")).unwrap();
+        assert_eq!(check(&f.accounts, &side(&mac.id, ""), &side(&nc, "")), Ok(()), "everything 1:1 at the top");
+        assert_eq!(check(&f.accounts, &side(&mac.id, "Fotos"), &side(&nc, "")), Ok(()));
+        assert_eq!(check(&f.accounts, &side(&other, ""), &side(&nc, "")), Ok(()), "another account");
+        assert_eq!(check(&f.accounts, &side(&nc, "Fotos"), &side(&nc, "")), Err(PlanProblem::SourceInsideDest));
+        assert_eq!(check(&f.accounts, &side(&nc, ""), &side(&nc, "")), Err(PlanProblem::Same));
+        let runs = Runs::new(f.dir.join("data/runs"));
+        assert_eq!(runs.create(&f.accounts, side(&mac.id, ""), side(&nc, "")).unwrap().dest.folder, "");
+    }
+
+    #[test]
     fn compares_folders_on_the_mac_across_accounts() {
         let f = fixture("mac");
         let fotos = f.accounts.add_folder(&f.dir.join("mac/Fotos")).unwrap();
