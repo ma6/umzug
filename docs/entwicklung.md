@@ -93,7 +93,7 @@ src/                     Oberfläche (SvelteKit, nur Client, kein SSR)
   lib/choose.svelte.ts   Was wohin: Quelle, Ziel, Ordner durchsuchen (FolderPicker)
   lib/preview.svelte.ts  Vorschau: Umfang, Platz, Problemarten und die Wahl je Art
   lib/copy.svelte.ts     Kopieren und Prüfen: Fortschritt, Pause, Ergebnis
-  lib/resume.svelte.ts   unterbrochenen Umzug beim Start anbieten (ResumeCard)
+  lib/lastmove.svelte.ts letzten Umzug beim Start zeigen (LastMoveCard)
   lib/settings.svelte.ts Einstellungen (tauri-plugin-store, fensterübergreifend)
   lib/theme.ts           hell/dunkel nach dem System oder nach Wahl
   lib/platform.ts        Plattform-Erkennung und Verhaltensunterschiede
@@ -345,7 +345,10 @@ Fehler sind Schlüssel (`OdError`, in der Oberfläche `onedrive.error.*`).
 Das Hauptfenster führt in Schritten (`wizard.svelte.ts`): Speicherorte →
 Was wohin → Vorschau → Kopieren → Bericht. Die Seitenleiste zeigt sie
 (`StepList.svelte`); frühere Schritte lassen sich dort wieder öffnen,
-spätere nur über „Weiter“.
+spätere nur über „Weiter“. Solange kopiert wird (`copying.status`), sind
+die Schritte vor „Kopieren“ gesperrt, mit Hinweis in der Seitenleiste.
+Schritt 5 ohne Lauf (`choice.plan` leer) zeigt einen Satz und den Weg zu
+den Speicherorten.
 
 **Was wohin** (`ChooseStep.svelte`, `src-tauri/src/run.rs`):
 
@@ -481,10 +484,14 @@ in `runs/<id>/` aktuell:
   `Accounts::ensure_active` gibt die Konten dem neuen Prozess (Merker je
   PID). Der Kopier-Thread macht bis zu 3-mal von selbst weiter, danach
   meldet `copy://end` den Fehler `interrupted`.
-- **Beim Start** fragt die Oberfläche `run_unfinished`: der neueste Lauf
-  in `copying`, `verifying` oder `paused`, mit Plan und bisher kopierten
-  Bytes. `ResumeCard` bietet „Weitermachen“ (öffnet Schritt 4, der den
-  Lauf startet) oder „Später“ (bis zum nächsten Start).
+- **Beim Start** fragt die Oberfläche `run_last`: der neueste Lauf, der
+  schon gestartet war (jede Stufe außer `confirmed`), mit Plan, bisher
+  kopierten Bytes und, wenn fertig, der Zahl der Probleme (aus
+  `verified.json`, sonst `copied.json`). `LastMoveCard` bietet bei einem
+  unterbrochenen oder pausierten Lauf „Weitermachen“ (öffnet Schritt 4,
+  der den Lauf startet) oder „Später“, bei einem fertigen „Bericht
+  ansehen“ (öffnet Schritt 5 für diesen Lauf) oder „Neuen Umzug
+  beginnen“. Beides blendet die Karte bis zum nächsten Start aus.
 - **Ruhezustand:** kein eigener Code. `caffeinate` verhindert das
   Einschlafen bei Untätigkeit; klappt der Deckel zu, scheitern die
   Übertragungen, und das Warten aufs Netz greift.

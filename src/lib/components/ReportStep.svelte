@@ -33,7 +33,14 @@
     <p class="report__error" role="alert">{report.error}</p>
   {/if}
 
-  {#if report.loading && !view}
+  {#if !choice.plan}
+    <div class="card">
+      <p>{t("report.noRun")}</p>
+      <div class="report__save">
+        <button class="button button--primary" type="button" onclick={() => wizard.go("places")}>{t("report.toPlaces")}</button>
+      </div>
+    </div>
+  {:else if report.loading && !view}
     <progress aria-label={t("report.title")}></progress>
   {:else if view}
     <div class="card">
@@ -109,9 +116,11 @@
     </div>
   {/if}
 
-  <div class="report__actions">
-    <button class="button" type="button" onclick={() => wizard.go("copy")}>{t("wizard.back")}</button>
-  </div>
+  {#if choice.plan}
+    <div class="report__actions">
+      <button class="button" type="button" onclick={() => wizard.go("copy")}>{t("wizard.back")}</button>
+    </div>
+  {/if}
 </section>
 
 <style>

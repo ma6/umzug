@@ -23,6 +23,9 @@
     </li>
   {/each}
 </ol>
+{#if wizard.locked && wizard.step !== "places"}
+  <p class="steps__locked">{t("steps.locked")}</p>
+{/if}
 
 <style>
   .steps {
@@ -31,6 +34,13 @@
     margin: 0;
     padding: 0;
     list-style: none;
+  }
+
+  .steps__locked {
+    margin: var(--space-2) 0 0;
+    padding-inline: var(--space-2);
+    font-size: var(--font-size-sm);
+    color: var(--text-secondary);
   }
 
   .step {

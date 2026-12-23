@@ -17,7 +17,7 @@
   import ReportStep from "$lib/components/ReportStep.svelte";
   import StepList from "$lib/components/StepList.svelte";
   import { wizard } from "$lib/wizard.svelte";
-  import { resume } from "$lib/resume.svelte";
+  import { lastMove } from "$lib/lastmove.svelte";
   import { copying } from "$lib/copy.svelte";
   import { askToQuit, mayQuit } from "$lib/quit.svelte";
 
@@ -53,7 +53,7 @@
       }),
     ];
     // A move that stopped before its end is offered on the start screen.
-    void resume.check();
+    void lastMove.check();
     // Once, quietly, and never in development builds.
     void loadSettings().then(() => {
       if (settings.checkForUpdates && !import.meta.env.DEV) void updater.check(true);

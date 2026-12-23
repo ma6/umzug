@@ -175,7 +175,8 @@
     "preview": "Preview",
     "copy": "Copy",
     "report": "Report",
-    "current": "current step"
+    "current": "current step",
+    "locked": "While Umzug is copying, you can't go back. Pause first."
   },
   "wizard": {
     "next": "Continue",
@@ -371,15 +372,20 @@
     "hours": "{count} hours",
     "hours_one": "1 hour"
   },
-  "resume": {
+  "lastMove": {
     "title": "Continue your move",
+    "doneTitle": "Your last move",
     "interrupted": "Your move from {from} to {to} was interrupted, for example because Umzug was quit or your Mac restarted.",
     "paused": "Your move from {from} to {to} is paused.",
+    "done": "Your move from {from} to {to} is done.",
+    "problems": "{count} files have a problem. The report says what you can do for each.",
     "copied": "Copied so far: {bytes} of {total}.",
     "verifying": "Everything is copied. Only the check is left.",
     "nothingTwice": "What is copied already is not transferred again.",
     "goOn": "Continue",
     "later": "Later",
+    "showReport": "Show report",
+    "newMove": "Start a new move",
     "unknownPlace": "a place that is no longer connected"
   },
   "report": {
@@ -430,7 +436,9 @@
       "failed": "The report could not be saved. Choose another place and try again."
     },
     "share": "Share Report…",
-    "shareText": "The report contains the names of your files, but no passwords. You can send it by mail or message to someone who helps you."
+    "shareText": "The report contains the names of your files, but no passwords. You can send it by mail or message to someone who helps you.",
+    "noRun": "The report appears here once a move has run. Start with your locations.",
+    "toPlaces": "Go to your locations"
   },
   "quit": {
     "title": "Quit Umzug?",

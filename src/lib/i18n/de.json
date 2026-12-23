@@ -175,7 +175,8 @@
     "preview": "Vorschau",
     "copy": "Kopieren",
     "report": "Bericht",
-    "current": "aktueller Schritt"
+    "current": "aktueller Schritt",
+    "locked": "Während Umzug kopiert, kannst du nicht zurück. Pausiere zuerst."
   },
   "wizard": {
     "next": "Weiter",
@@ -371,15 +372,20 @@
     "hours": "{count} Stunden",
     "hours_one": "1 Stunde"
   },
-  "resume": {
+  "lastMove": {
     "title": "Umzug weitermachen",
+    "doneTitle": "Dein letzter Umzug",
     "interrupted": "Dein Umzug von {from} nach {to} wurde unterbrochen, zum Beispiel weil Umzug beendet wurde oder dein Mac neu gestartet ist.",
     "paused": "Dein Umzug von {from} nach {to} ist pausiert.",
+    "done": "Dein Umzug von {from} nach {to} ist fertig.",
+    "problems": "Bei {count} Dateien gibt es ein Problem. Im Bericht steht zu jeder, was du tun kannst.",
     "copied": "Schon kopiert: {bytes} von {total}.",
     "verifying": "Kopiert ist alles. Es fehlt noch die Prüfung.",
     "nothingTwice": "Was schon kopiert ist, wird nicht noch einmal übertragen.",
     "goOn": "Weitermachen",
     "later": "Später",
+    "showReport": "Bericht ansehen",
+    "newMove": "Neuen Umzug beginnen",
     "unknownPlace": "einem Speicherort, der nicht mehr verbunden ist"
   },
   "report": {
@@ -430,7 +436,9 @@
       "failed": "Der Bericht ließ sich nicht sichern. Wähle einen anderen Ort und versuch es noch einmal."
     },
     "share": "Bericht weitergeben …",
-    "shareText": "Der Bericht enthält die Namen deiner Dateien, aber keine Passwörter. Du kannst ihn per Mail oder Nachricht an jemanden schicken, der dir hilft."
+    "shareText": "Der Bericht enthält die Namen deiner Dateien, aber keine Passwörter. Du kannst ihn per Mail oder Nachricht an jemanden schicken, der dir hilft.",
+    "noRun": "Hier steht der Bericht, sobald ein Umzug gelaufen ist. Beginne bei deinen Speicherorten.",
+    "toPlaces": "Zu deinen Speicherorten"
   },
   "quit": {
     "title": "Umzug beenden?",

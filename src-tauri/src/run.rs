@@ -290,6 +290,22 @@ impl Runs {
         self.set_stage(id, Stage::Confirmed).map(|_| ())
     }
 
+    /// The newest run that was started (not only planned or confirmed),
+    /// with where it stands: for the start screen.
+    pub fn last(&self) -> Option<(RunPlan, State)> {
+        let entries = std::fs::read_dir(&self.dir).ok()?;
+        let mut plans: Vec<RunPlan> = entries
+            .filter_map(Result::ok)
+            .filter_map(|e| std::fs::read(e.path().join("plan.json")).ok())
+            .filter_map(|bytes| serde_json::from_slice(&bytes).ok())
+            .collect();
+        plans.sort_by(|a, b| (b.created, &b.id).cmp(&(a.created, &a.id)));
+        plans.into_iter().find_map(|plan| {
+            let state = self.state(&plan.id)?;
+            (state.stage != Stage::Confirmed).then_some((plan, state))
+        })
+    }
+
     /// The newest run, if it was stopped before it was done: by a pause, a
     /// crash, a restart or the Mac going to sleep.
     pub fn unfinished(&self) -> Option<(RunPlan, State)> {
@@ -615,5 +631,12 @@ mod tests {
         runs.set_stage(&plan.id, Stage::Paused).unwrap();
         let newer = runs.create(&f.accounts, side(&mac.id, ""), side(&nc, "Mac 2")).unwrap();
         assert!(runs.unfinished().is_none(), "{} is newer", newer.id);
+
+        // The start screen shows the newest run that was started.
+        assert_eq!(runs.last().map(|(p, s)| (p.id, s.stage)), Some((plan.id.clone(), Stage::Paused)), "the newer one is only planned");
+        runs.confirm(&newer.id).unwrap();
+        assert_eq!(runs.last().unwrap().0.id, plan.id, "the newer one is only confirmed");
+        runs.set_stage(&newer.id, Stage::Done).unwrap();
+        assert_eq!(runs.last().map(|(p, s)| (p.id, s.stage)), Some((newer.id, Stage::Done)));
     }
 }

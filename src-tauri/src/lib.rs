@@ -571,24 +571,31 @@ async fn preview_confirm(runs: State<'_, RunsState>, run: String, decisions: pre
     .await
 }
 
-/// A move that was stopped before its end, to offer going on.
+/// The last move, for the start screen: to go on with it, or to look at
+/// its report.
 #[derive(serde::Serialize)]
 #[serde(rename_all = "camelCase")]
-struct UnfinishedView {
+struct LastView {
     plan: run::RunPlan,
     stage: run::Stage,
     copied_bytes: u64,
     total_bytes: u64,
+    /// Files with a problem (not copied, different, missing), when done.
+    problems: u64,
 }
 
-/// The newest run, if it was paused or cut off (crash, restart, sleep).
+/// The newest move that was started, with where it stands.
 #[tauri::command]
-async fn run_unfinished(runs: State<'_, RunsState>) -> Result<Option<UnfinishedView>, String> {
+async fn run_last(runs: State<'_, RunsState>) -> Result<Option<LastView>, String> {
     let runs = runs_of(&runs)?;
     blocking(move || {
-        Ok(runs.unfinished().map(|(plan, state)| {
+        Ok(runs.last().map(|(plan, state)| {
             let total_bytes = runs.read::<preview::Job>(&plan.id, "job.json").map(|j| j.bytes).unwrap_or_default();
-            UnfinishedView { plan, stage: state.stage, copied_bytes: state.copied_bytes.min(total_bytes), total_bytes }
+            let problems = match runs.read::<verify::Verified>(&plan.id, run::VERIFIED) {
+                Ok(v) => v.summary.differs + v.summary.missing + v.summary.failed,
+                Err(_) => runs.read::<copy::Outcome>(&plan.id, run::COPIED).map(|o| o.failures.len() as u64).unwrap_or_default(),
+            };
+            LastView { plan, stage: state.stage, copied_bytes: state.copied_bytes.min(total_bytes), total_bytes, problems }
         }))
     })
     .await
@@ -1040,7 +1047,7 @@ pub fn run() {
             folders_list,
             run_create,
             run_latest,
-            run_unfinished,
+            run_last,
             preview_build,
             preview_decide,
             preview_confirm,

@@ -108,6 +108,16 @@ runs straight from the `.dmg`, drag it to Applications first.
 <!-- How to use the app, one section per task. Use the English terms from
      docs/sprache.md and en.json exactly as they appear in the app. -->
 
+Umzug leads you through a move in five steps, shown in the sidebar:
+**Locations** (connect your accounts), **What goes where**, **Preview**,
+**Copy** and **Report**. Each step says what to do next; you can go back to
+an earlier step until copying starts. While Umzug copies, the earlier steps
+stay closed: pause first to change something.
+
+When you open Umzug again, it shows your last move above your locations:
+**Continue** for a move that stopped before its end, or **Show Report**
+for one that is done. **Start a new move** hides it.
+
 ### Connect OneDrive
 
 1. In the main window, click **Connect OneDrive…**.

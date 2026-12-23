@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Place } from "./accounts.svelte";
-import { sideName } from "./resume.svelte";
+import { lastMoveText, sideName, type LastMove } from "./lastmove.svelte";
 
 const list: Place[] = [
   { id: "a", kind: "onedrive", label: "OneDrive", path: null, available: true, host: null, provider: null },
@@ -15,5 +15,18 @@ describe("sideName", () => {
 
   it("says so when a place is gone, without its ID", () => {
     expect(sideName({ account: "umzug_weg", folder: "" }, list)).not.toContain("umzug_weg");
+  });
+});
+
+describe("lastMoveText", () => {
+  const plan = { id: "r1", created: 0, source: { account: "a", folder: "" }, dest: { account: "b", folder: "Aus OneDrive" } };
+  const item = (stage: LastMove["stage"]): LastMove => ({ plan, stage, copiedBytes: 0, totalBytes: 0, problems: 0 });
+
+  it("says where the move stands", () => {
+    const done = lastMoveText(item("done"), list);
+    const paused = lastMoveText(item("paused"), list);
+    const cut = lastMoveText(item("copying"), list);
+    expect(new Set([done, paused, cut]).size).toBe(3);
+    for (const text of [done, paused, cut]) expect(text).toContain("Nextcloud › Aus OneDrive");
   });
 });
