@@ -75,6 +75,14 @@ const CONFIG_KEYS: [&str; 9] = [
 /// Keys allowed in `_filter`. No DeleteExcluded, no rules read from files.
 const FILTER_KEYS: [&str; 7] = ["ExcludeRule", "IncludeRule", "FilterRule", "MinSize", "MaxSize", "MinAge", "MaxAge"];
 
+/// rclone options an account may have, per backend. Nothing that changes
+/// how files are named, linked or deleted.
+const BACKEND_PARAMS: [(&str, &[&str]); 3] = [
+    ("local", &[]),
+    ("onedrive", &["client_id", "token", "drive_id", "drive_type", "access_scopes", "tenant"]),
+    ("webdav", &["url", "vendor", "user", "pass"]),
+];
+
 /// Keys allowed in `opt` of config/create and config/update.
 const CONFIG_OPT_KEYS: [&str; 3] = ["obscure", "noObscure", "nonInteractive"];
 
@@ -112,6 +120,8 @@ pub enum Denied {
     NotAnAccount(String),
     BadRemoteName(String),
     BadBackend(String),
+    /// An account option not in [`BACKEND_PARAMS`].
+    BackendParam(String),
     SourceAsDestination(String),
 }
 
@@ -127,6 +137,7 @@ impl fmt::Display for Denied {
             Denied::NotAnAccount(_) => write!(f, "location is not one of Umzug's accounts"),
             Denied::BadRemoteName(_) => write!(f, "account name must start with {REMOTE_PREFIX}"),
             Denied::BadBackend(b) => write!(f, "storage type not allowed: {b}"),
+            Denied::BackendParam(k) => write!(f, "account option not allowed: {k}"),
             Denied::SourceAsDestination(r) => write!(f, "{r} is a source and is only read"),
         }
     }
@@ -185,8 +196,15 @@ pub fn check(path: &str, params: &Value, roles: &Roles) -> Result<(), Denied> {
             if !BACKENDS.contains(&kind) {
                 return Err(Denied::BadBackend(kind.to_owned()));
             }
+            let allowed = BACKEND_PARAMS.iter().find(|(b, _)| *b == kind).map(|(_, keys)| *keys).unwrap_or_default();
+            check_keys(params.get("parameters"), allowed, Denied::BackendParam)?;
         } else if path == "config/create" {
             return Err(Denied::BadBackend(String::new()));
+        } else {
+            // config/update does not name the backend: any account option
+            // of any backend.
+            let all: Vec<&str> = BACKEND_PARAMS.iter().flat_map(|(_, keys)| keys.iter().copied()).collect();
+            check_keys(params.get("parameters"), &all, Denied::BackendParam)?;
         }
         check_keys(params.get("opt"), &CONFIG_OPT_KEYS, Denied::ConfigOpt)?;
     }
@@ -357,6 +375,31 @@ mod tests {
         assert_eq!(
             denied("config/create", json!({"name": "umzug_x", "type": "local", "opt": {"continue": true}})),
             Denied::ConfigOpt("continue".into())
+        );
+    }
+
+    #[test]
+    fn accounts_have_only_known_options() {
+        let onedrive = json!({"client_id": "c", "token": "{}", "drive_id": "d", "drive_type": "personal", "access_scopes": "Files.Read.All offline_access", "tenant": "consumers"});
+        ok("config/create", json!({"name": "umzug_od", "type": "onedrive", "parameters": onedrive}));
+        ok("config/create", json!({"name": "umzug_nc", "type": "webdav", "parameters": {"url": "u", "vendor": "nextcloud", "user": "s", "pass": "p"}}));
+        ok("config/create", json!({"name": "umzug_l", "type": "local", "parameters": {}}));
+        ok("config/update", json!({"name": "umzug_od", "parameters": {"token": "{}"}}));
+        for (kind, key) in [
+            ("local", "links"),
+            ("local", "copy_links"),
+            ("webdav", "encoding"),
+            ("webdav", "token"),
+            ("onedrive", "pass"),
+            ("onedrive", "expose_onenote_files"),
+            ("onedrive", "server_side_across_configs"),
+        ] {
+            let params = json!({"name": "umzug_x", "type": kind, "parameters": {key: "1"}});
+            assert_eq!(denied("config/create", params), Denied::BackendParam(key.into()), "{kind} {key}");
+        }
+        assert_eq!(
+            denied("config/update", json!({"name": "umzug_x", "parameters": {"encoding": "None"}})),
+            Denied::BackendParam("encoding".into())
         );
     }
 

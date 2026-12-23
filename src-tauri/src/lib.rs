@@ -1,6 +1,8 @@
 pub mod accounts;
+pub mod http;
 mod menu;
 pub mod nextcloud;
+pub mod onedrive;
 pub mod rclone;
 pub mod secrets;
 
@@ -383,6 +385,98 @@ fn nextcloud_login_cancel(state: State<'_, NextcloudLogin>) {
     }
 }
 
+/// The OneDrive login running in the browser, if any: its page and the
+/// flag that cancels it. The verifier stays in the login thread.
+#[derive(Default)]
+struct OneDriveLogin(Mutex<Option<(String, Arc<std::sync::atomic::AtomicBool>)>>);
+
+const ONEDRIVE_EVENT: &str = "onedrive://login";
+
+fn od_error(error: onedrive::OdError) -> String {
+    serde_json::to_value(error).ok().and_then(|v| v.as_str().map(str::to_owned)).unwrap_or_else(|| "failed".into())
+}
+
+/// Whether this build can connect OneDrive (it has an app registration).
+#[tauri::command]
+fn onedrive_available() -> bool {
+    onedrive::Endpoints::microsoft().is_some()
+}
+
+/// Opens Microsoft's login in the browser and waits in the background
+/// until the person comes back to this Mac. The end comes as an
+/// `onedrive://login` event. `lang` is the language of the page the
+/// browser shows at the end.
+#[tauri::command]
+async fn onedrive_login_start(app: AppHandle, lang: String) -> Result<(), String> {
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use tauri::Emitter;
+    use tauri_plugin_opener::OpenerExt;
+    let endpoints = onedrive::Endpoints::microsoft().ok_or_else(|| od_error(onedrive::OdError::NotSetUp))?;
+    let accounts = accounts_of(&app.state::<AccountsState>())?;
+    let rclone = app.state::<RcloneState>().get().ok();
+    let login = {
+        let endpoints = endpoints.clone();
+        blocking(move || onedrive::start(&endpoints).map_err(od_error)).await?
+    };
+    let cancel = Arc::new(AtomicBool::new(false));
+    let previous = app.state::<OneDriveLogin>().0.lock().expect("login lock").replace((login.page.clone(), Arc::clone(&cancel)));
+    if let Some((_, flag)) = previous {
+        flag.store(true, Ordering::Relaxed);
+    }
+    app.opener().open_url(&login.page, None::<&str>).map_err(|_| "failed".to_owned())?;
+
+    let handle = app.clone();
+    std::thread::spawn(move || {
+        let end = onedrive::wait(&login, &cancel, onedrive::LOGIN_DEADLINE, &lang)
+            .and_then(|code| onedrive::exchange(&endpoints, &login, &code))
+            .and_then(|token| {
+                let json = token.to_rclone();
+                if let Some(rclone) = &rclone {
+                    for secret in [&json, &token.access, &token.refresh] {
+                        rclone.redactor().add(secret.expose());
+                    }
+                }
+                let graph = onedrive::Graph::new(&endpoints, &token.access)?;
+                onedrive::describe(&graph).map(|info| (info, json))
+            })
+            .map_err(od_error)
+            .and_then(|(info, json)| {
+                accounts.add_onedrive(&info, &endpoints.client_id, &json, rclone.as_deref()).map_err(place_error)
+            });
+        {
+            let state = handle.state::<OneDriveLogin>();
+            let mut current = state.0.lock().expect("login lock");
+            if current.as_ref().is_some_and(|(_, flag)| Arc::ptr_eq(flag, &cancel)) {
+                *current = None;
+            }
+        }
+        let payload = match end {
+            Ok(account) => LoginEnd::Done { place: Place::from(account) },
+            Err(error) if error == "cancelled" => return,
+            Err(error) => LoginEnd::Failed { error },
+        };
+        let _ = handle.emit(ONEDRIVE_EVENT, payload);
+    });
+    Ok(())
+}
+
+/// Opens the running OneDrive login's page in the browser again.
+#[tauri::command]
+fn onedrive_login_reopen(app: AppHandle) -> Result<(), String> {
+    use tauri_plugin_opener::OpenerExt;
+    let page = app.state::<OneDriveLogin>().0.lock().expect("login lock").as_ref().map(|(page, _)| page.clone());
+    let page = page.ok_or_else(|| "expired".to_owned())?;
+    app.opener().open_url(&page, None::<&str>).map_err(|_| "failed".to_owned())
+}
+
+/// Stops waiting for the running OneDrive login.
+#[tauri::command]
+fn onedrive_login_cancel(state: State<'_, OneDriveLogin>) {
+    if let Some((_, flag)) = state.0.lock().expect("login lock").take() {
+        flag.store(true, std::sync::atomic::Ordering::Relaxed);
+    }
+}
+
 /// Runs file, process or keychain work on the blocking pool, so the main
 /// thread keeps drawing the window. A command without `async` runs on the
 /// main thread; see docs/entwicklung.md, "Befehle und Hauptthread". With
@@ -424,6 +518,7 @@ pub fn run() {
         .plugin(tauri_plugin_process::init())
         .manage(RcloneState(Mutex::new(RcloneStatus::Starting)))
         .manage(NextcloudLogin::default())
+        .manage(OneDriveLogin::default())
         .setup(|app| {
             app.manage(load_accounts(app.handle()));
             start_rclone(app.handle());
@@ -467,7 +562,11 @@ pub fn run() {
             nextcloud_check,
             nextcloud_login_start,
             nextcloud_login_reopen,
-            nextcloud_login_cancel
+            nextcloud_login_cancel,
+            onedrive_available,
+            onedrive_login_start,
+            onedrive_login_reopen,
+            onedrive_login_cancel
         ])
         .build(tauri::generate_context!())
         .expect("error while building tauri application")

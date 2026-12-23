@@ -67,7 +67,10 @@ impl Kind {
     fn fixed_params(self) -> &'static [(&'static str, &'static str)] {
         match self {
             Kind::Nextcloud => &[("vendor", "nextcloud")],
-            Kind::Local | Kind::OneDrive => &[],
+            // Personal accounts only, and rclone may renew the token only
+            // for reading (see onedrive.rs).
+            Kind::OneDrive => &[("access_scopes", crate::onedrive::RCLONE_SCOPES), ("tenant", "consumers")],
+            Kind::Local => &[],
         }
     }
 }
@@ -246,6 +249,44 @@ impl Accounts {
         Ok(account)
     }
 
+    /// Adds a personal OneDrive after a login and puts its token in the
+    /// keychain. If the same drive is there already, only its token is
+    /// replaced (a renewed login); the running rclone forgets the old one
+    /// and gets the new one at the next activation.
+    pub fn add_onedrive(
+        &self,
+        info: &crate::onedrive::Info,
+        client_id: &str,
+        token: &Secret,
+        rclone: Option<&Rclone>,
+    ) -> Result<Account, AccountError> {
+        let secrets = Secrets::from([("token".to_owned(), token.clone())]);
+        let existing =
+            self.list().into_iter().find(|a| a.kind == Kind::OneDrive && a.params.get("drive_id") == Some(&info.drive_id));
+        if let Some(account) = existing {
+            self.store.set(&account.id, &secrets)?;
+            if self.active.lock().expect("active lock").remove(&account.id)
+                && let Some(rclone) = rclone
+            {
+                rclone.call("config/delete", json!({ "name": account.id }))?;
+            }
+            return Ok(account);
+        }
+        let label = if info.email.is_empty() || info.email == info.display_name {
+            format!("OneDrive ({})", info.display_name)
+        } else {
+            format!("OneDrive ({} · {})", info.display_name, info.email)
+        };
+        let params = BTreeMap::from([
+            ("client_id".to_owned(), client_id.to_owned()),
+            ("drive_id".to_owned(), info.drive_id.clone()),
+            ("drive_type".to_owned(), info.drive_type.clone()),
+        ]);
+        let account = Account::new(Kind::OneDrive, label, params);
+        self.add(account.clone(), secrets)?;
+        Ok(account)
+    }
+
     /// rclone's fs string for `sub` (a relative path, may be empty) in
     /// account `id`: below the folder for a folder on the Mac, below the
     /// account's root otherwise.
@@ -307,7 +348,7 @@ impl Accounts {
         let account = self.get(id).ok_or_else(|| AccountError::NotFound(id.to_owned()))?;
         let secrets = self.store.get(id)?.unwrap_or_default();
         for value in secrets.values() {
-            rclone.redactor().add(value.expose());
+            register(rclone, value.expose());
         }
         let mut params = Map::new();
         for (k, v) in account.kind.fixed_params() {
@@ -353,12 +394,22 @@ impl Accounts {
             if secrets.get(key).map(Secret::expose) == Some(current) {
                 continue;
             }
-            rclone.redactor().add(current);
+            register(rclone, current);
             secrets.insert(key.to_owned(), Secret::new(current));
             self.store.set(&id, &secrets)?;
             changed += 1;
         }
         Ok(changed)
+    }
+}
+
+/// Registers a secret with rclone's redactor; for an OAuth token also its
+/// parts, which rclone may log on their own.
+fn register(rclone: &Rclone, value: &str) {
+    rclone.redactor().add(value);
+    if let Some(token) = crate::onedrive::Token::from_rclone(value) {
+        rclone.redactor().add(token.access.expose());
+        rclone.redactor().add(token.refresh.expose());
     }
 }
 
@@ -541,6 +592,34 @@ mod tests {
         assert_eq!(accounts.list().len(), 1);
         assert_eq!(store.get(&first.id).unwrap().unwrap()["pass"].expose(), "GEHEIM-2");
         let _ = std::fs::remove_dir_all(temp_file("nextcloud").parent().unwrap());
+    }
+
+    #[test]
+    fn onedrive_accounts_are_one_per_drive() {
+        let store = Arc::new(MemoryStore::default());
+        let accounts = Accounts::load(temp_file("onedrive"), store.clone()).unwrap();
+        let mut info = crate::onedrive::Info {
+            drive_id: "0123abcd".into(),
+            drive_type: "personal".into(),
+            display_name: "Łucja Wiśniewska".into(),
+            email: "lucja@example.org".into(),
+            quota_free: None,
+            quota_total: None,
+        };
+        let first = accounts.add_onedrive(&info, "client", &Secret::new("TOKEN-1"), None).unwrap();
+        assert_eq!(first.label, "OneDrive (Łucja Wiśniewska · lucja@example.org)");
+        assert_eq!(first.params["drive_id"], "0123abcd");
+        assert_eq!(first.params["client_id"], "client");
+        assert!(!first.params.contains_key("token"));
+        let again = accounts.add_onedrive(&info, "client", &Secret::new("TOKEN-2"), None).unwrap();
+        assert_eq!(again.id, first.id);
+        assert_eq!(store.get(&first.id).unwrap().unwrap()["token"].expose(), "TOKEN-2");
+        info.drive_id = "4567ef".into();
+        info.email = String::new();
+        let second = accounts.add_onedrive(&info, "client", &Secret::new("TOKEN-3"), None).unwrap();
+        assert_eq!(second.label, "OneDrive (Łucja Wiśniewska)");
+        assert_eq!(accounts.list().len(), 2, "several OneDrive accounts");
+        let _ = std::fs::remove_dir_all(temp_file("onedrive").parent().unwrap());
     }
 
     #[test]

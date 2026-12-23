@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Ende-zu-Ende-Tests gegen die Test-Nextcloud (docs/testumgebung.md).
+# Ende-zu-Ende-Tests gegen die Test-Nextcloud und, falls angemeldet, das
+# OneDrive-Testkonto (docs/testumgebung.md).
 # Richtet sie ein, falls sie nicht läuft, und startet alle ignorierten
 # Rust-Tests. Weitere Argumente gehen an cargo test.
 set -euo pipefail
@@ -14,6 +15,13 @@ if ! up 8081 || ! up 8082 || ! up 8083 || ! has nextcloud-a-lucja || ! has nextc
   "$root/test/nextcloud/setup.sh" --zwei --grenzen
 fi
 
+# OneDrive nur, wenn das Testkonto angemeldet ist (scripts/onedrive-test-login.sh).
+skip=()
+if ! has onedrive-token; then
+  echo "test-e2e.sh: kein onedrive-token im Test-Schlüsselbund, OneDrive-Tests werden übersprungen." >&2
+  skip=(--skip onedrive)
+fi
+
 "$root/scripts/build-rclone.sh"
 cd "$root/src-tauri"
-cargo test "$@" -- --ignored
+cargo test "$@" -- --ignored ${skip[@]+"${skip[@]}"}

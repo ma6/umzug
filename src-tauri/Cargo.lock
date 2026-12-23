@@ -4138,6 +4138,7 @@ name = "umzug"
 version = "0.1.0"
 dependencies = [
  "reqwest",
+ "ring",
  "rustls",
  "rustls-platform-verifier",
  "security-framework",

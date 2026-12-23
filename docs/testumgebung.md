@@ -170,4 +170,46 @@ verwenden, auch nicht zum Lesen.**
    Die Adresse ist kein Geheimnis, deshalb darf sie hier in der
    Befehlszeile stehen.
 
-Die App-Registrierung bei Microsoft (Client-ID) beschreibt #7.
+6. Das Testkonto einmal anmelden, damit die Tests ein Token haben:
+   ```sh
+   scripts/onedrive-test-login.sh
+   ```
+   Der Browser öffnet sich; mit dem Testkonto anmelden und den Zugriff
+   erlauben. Das Skript nimmt nur das Konto aus `onedrive-allowed-user` an
+   und legt das Token unter `onedrive-token` im Test-Dienst ab, sonst
+   nirgends. Die Tests erneuern es selbst. `teardown.sh` lässt es stehen;
+   löschen mit `security delete-generic-password -s
+   com.martin-gude.umzug.test -a onedrive-token`.
+
+Ohne `onedrive-token` überspringt `scripts/test-e2e.sh` die OneDrive-Tests
+und sagt das.
+
+## App-Registrierung bei Microsoft
+
+Umzug meldet sich mit einer eigenen App-Registrierung an, nicht mit der von
+rclone. Einmalig, mit Martins eigenem Microsoft-Konto (nicht dem
+Testkonto, damit die Registrierung bleibt, wenn das Testkonto gelöscht
+wird):
+
+1. [entra.microsoft.com](https://entra.microsoft.com) öffnen, mit dem
+   Microsoft-Konto anmelden. Ohne Verzeichnis legt Microsoft beim ersten
+   Mal ein kostenloses an.
+2. **Anwendungen › App-Registrierungen › Neue Registrierung**:
+   - Name: `Umzug`
+   - Unterstützte Kontotypen: **Nur persönliche Microsoft-Konten**
+   - Umleitungs-URI: Plattform **Öffentlicher Client/nativ (mobil und
+     Desktop)**, Adresse `http://localhost`
+3. **Registrieren**. Die **Anwendungs-ID (Client-ID)** auf der
+   Übersichtsseite kopieren.
+4. **Authentifizierung**: „Öffentliche Clientflows zulassen“ auf **Ja**.
+5. **API-Berechtigungen › Berechtigung hinzufügen › Microsoft Graph ›
+   Delegierte Berechtigungen**: `Files.Read.All`, `offline_access`,
+   `User.Read`. Eine Administratorzustimmung ist für private Konten nicht
+   nötig; jede Person stimmt bei der Anmeldung selbst zu.
+6. Kein geheimer Clientschlüssel: Umzug ist ein öffentlicher Client mit
+   PKCE.
+7. Die Client-ID in `src-tauri/src/onedrive.rs` als `CLIENT_ID` eintragen.
+   Sie ist kein Geheimnis und darf ins Repo.
+
+Für OneDrive als Ziel (#23) kommt später `Files.ReadWrite.All` dazu, mit
+eigener Zustimmung.

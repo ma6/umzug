@@ -54,7 +54,7 @@ npm run check               # Svelte- und TypeScript-Prüfung
 cd src-tauri && cargo test  # Rust-Tests
 cargo clippy --all-targets  # Rust-Lints (in src-tauri)
 scripts/check-licenses.sh   # alle Abhängigkeiten MIT-kompatibel?
-scripts/test-e2e.sh         # Ende-zu-Ende gegen die Test-Nextcloud (Docker)
+scripts/test-e2e.sh         # Ende-zu-Ende gegen Test-Nextcloud (Docker) und OneDrive-Testkonto
 ```
 
 Tests laufen nur gegen Testdaten. Test-Nextcloud, Testdateien, OneDrive-
@@ -88,6 +88,7 @@ src/                     Oberfläche (SvelteKit, nur Client, kein SSR)
   lib/announcer.svelte.ts Ansagen für Screenreader (Live-Region im Layout)
   lib/accounts.svelte.ts Speicherorte: Liste, Ordner hinzufügen, entfernen
   lib/nextcloud.svelte.ts Nextcloud verbinden: Adresse, Warnung, Anmeldung im Browser
+  lib/onedrive.svelte.ts OneDrive verbinden: Anmeldung bei Microsoft im Browser
   lib/settings.svelte.ts Einstellungen (tauri-plugin-store, fensterübergreifend)
   lib/theme.ts           hell/dunkel nach dem System oder nach Wahl
   lib/platform.ts        Plattform-Erkennung und Verhaltensunterschiede
@@ -97,18 +98,22 @@ static/theme-init.js     setzt Theme, Plattform und Sprache vor dem ersten Zeich
 src-tauri/               Rust-Kern
   src/lib.rs             Fenster, Plugins, Befehle
   src/menu.rs            natives Menü, übersetzt
+  src/http.rs            HTTP-Client für eigene Aufrufe (Zertifikate von macOS)
   src/nextcloud.rs       Nextcloud finden, Login Flow v2, Konto und Regeln abfragen
+  src/onedrive.rs        OneDrive: OAuth mit PKCE, Token, Graph nur lesend
   src/rclone/            rclone-Sidecar: Start, rc-Aufrufe, Allowlist (siehe unten)
   tests/rclone_daemon.rs echtes rclone gegen Temp-Ordner: kopieren, prüfen, ablehnen
   tests/e2e_local.rs     Ende-zu-Ende Ordner → Ordner mit den Testdateien
   tests/e2e_nextcloud.rs Ende-zu-Ende gegen die Test-Nextcloud (#[ignore])
+  tests/e2e_onedrive.rs  Ende-zu-Ende gegen das OneDrive-Testkonto (#[ignore])
+  examples/onedrive_test_login.rs  Token des OneDrive-Testkontos holen (onedrive-test-login.sh)
   tests/common/          Helfer und Schutz: nur Test-Schlüsselbund, nur Test-Server
   tauri.conf.json        gemeinsame Konfiguration
   tauri.macos.conf.json  macOS: Overlay-Titelleiste, Transparenz für Vibrancy
   Entitlements.plist     Hardened Runtime, Ausnahmen
   capabilities/          Rechte der Fenster
   deny.toml, about.toml  Lizenz-Allowlist (cargo-deny, cargo-about)
-scripts/                 dev.sh, release.sh, build-rclone.sh, test-e2e.sh, make-fixtures.sh, Lizenzen, Icons, Cask
+scripts/                 dev.sh, release.sh, build-rclone.sh, test-e2e.sh, onedrive-test-login.sh, make-fixtures.sh, Lizenzen, Icons, Cask
 test/nextcloud/          Test-Nextcloud per Docker (siehe testumgebung.md)
 sidecar/rclone/          Go-Modul des mitgelieferten rclone (siehe build.md)
 packaging/homebrew/      Vorlage des Homebrew-Casks
@@ -255,7 +260,7 @@ Einstellungen. Schlüssel, `latest.json` und Release: siehe
 
 `src-tauri/src/nextcloud.rs` spricht direkt mit der Nextcloud. Das geht
 nicht über rclone: `reqwest` blocking mit rustls (ring), Zertifikate prüft
-macOS (`rustls-platform-verifier`).
+macOS (`rustls-platform-verifier`); der Client steht in `src/http.rs`.
 
 1. `nextcloud_check(address)`: `normalize` (https ergänzen, Pfade in die
    Oberfläche abschneiden, http nur im Heimnetz), dann `probe`
@@ -277,6 +282,37 @@ Fehler sind Schlüssel (`NcError`, in der Oberfläche `nextcloud.error.*`),
 nie Server-Antworten. Oberfläche: `src/lib/nextcloud.svelte.ts` und
 `NextcloudConnect.svelte`. Bekannte Anbieter (`nextcloud::provider`) mit
 Hinweistext `places.provider.*`.
+
+## OneDrive verbinden
+
+`src-tauri/src/onedrive.rs` meldet bei Microsoft an, ohne rclone: eigene
+App-Registrierung „Umzug“ (`onedrive::CLIENT_ID`, öffentlicher Client, kein
+Geheimnis), Autorität `login.microsoftonline.com/consumers`, also nur
+private Konten. Ist `CLIENT_ID` leer, zeigt die Oberfläche den Knopf nicht
+(`onedrive_available`).
+
+1. `onedrive_login_start(lang)`: `start` lauscht auf einem freien Port von
+   `127.0.0.1` (und `::1`, falls frei), erzeugt PKCE-Verifier (S256) und
+   `state` (ring) und öffnet die Anmeldeseite im Browser. Scopes
+   `Files.Read.All offline_access User.Read`, Redirect
+   `http://localhost:<port>`.
+2. `wait` nimmt genau die Anfrage mit passendem `state` an, zeigt im
+   Browser „Du kannst dieses Fenster schließen …“ (Sprache aus `lang`) und
+   gibt nach 10 min auf. `onedrive_login_reopen`, `onedrive_login_cancel`.
+3. `exchange` tauscht den Code gegen das Token, `describe` fragt Graph
+   (`/me`, `/me/drive`). Ist das Laufwerk nicht `personal`, endet die
+   Anmeldung mit `business`. `Accounts::add_onedrive` legt das Konto an
+   (eins je `drive_id`; erneute Anmeldung ersetzt nur das Token). Danach
+   kommt `onedrive://login` wie bei Nextcloud.
+
+Für rclone bekommt das Konto `client_id`, `drive_id`, `drive_type`, das
+Token im Format von Go (`Token::to_rclone`) und fest
+`access_scopes = "Files.Read.All offline_access"` und `tenant = consumers`
+(`Kind::fixed_params`). So fragt `config/create` nicht nach dem
+Laufwerkstyp, und rclone erneuert das Token nur zum Lesen. Erneuerte Tokens
+schreibt `sync_tokens` zurück; Zugangs- und Erneuerungs-Token kommen dabei
+einzeln in den Redactor. `Graph` kennt nur GET. Fehler sind Schlüssel
+(`OdError`, in der Oberfläche `onedrive.error.*`).
 
 ## Zugangsdaten
 

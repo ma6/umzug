@@ -13,11 +13,9 @@ use serde::Serialize;
 use serde_json::Value;
 use std::net::IpAddr;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::Arc;
 use std::time::{Duration, Instant};
 use url::Url;
 
-const TIMEOUT: Duration = Duration::from_secs(15);
 /// How long Nextcloud keeps a login open (20 minutes).
 pub const LOGIN_DEADLINE: Duration = Duration::from_secs(20 * 60);
 pub const POLL_INTERVAL: Duration = Duration::from_secs(2);
@@ -142,57 +140,23 @@ fn checked(url: &str) -> Result<Url, NcError> {
     }
 }
 
-/// An HTTP client that checks certificates with macOS and follows
-/// redirects only to https or within the same server.
 fn client() -> Result<reqwest::blocking::Client, NcError> {
-    use rustls_platform_verifier::BuilderVerifierExt;
-    // ring, as for the updater: aws-lc-rs (post-quantum key exchange)
-    // would add a C library to the build for no gain here.
-    #[allow(deprecated)]
-    let provider = Arc::new(rustls::crypto::ring::default_provider());
-    let tls = rustls::ClientConfig::builder_with_provider(provider)
-        .with_safe_default_protocol_versions()
-        .and_then(|b| b.with_platform_verifier())
-        .map_err(|_| NcError::Failed)?
-        .with_no_client_auth();
-    let redirects = reqwest::redirect::Policy::custom(|attempt| {
-        let same_server = attempt.previous().first().is_some_and(|first| first.host_str() == attempt.url().host_str());
-        if attempt.previous().len() >= 5 {
-            attempt.stop()
-        } else if attempt.url().scheme() == "https" || same_server {
-            attempt.follow()
-        } else {
-            attempt.stop()
-        }
-    });
-    reqwest::blocking::Client::builder()
-        .tls_backend_preconfigured(tls)
-        .timeout(TIMEOUT)
-        .connect_timeout(TIMEOUT)
-        .redirect(redirects)
-        .user_agent(concat!("Umzug/", env!("CARGO_PKG_VERSION")))
-        .build()
-        .map_err(|_| NcError::Failed)
+    crate::http::client().map_err(NcError::from)
 }
 
-/// Sorts a transport error into what the person can do about it. Reads
-/// only the error chain's descriptions, never passes them on.
 fn classify(error: &reqwest::Error) -> NcError {
-    let mut text = String::new();
-    let mut source: Option<&dyn std::error::Error> = Some(error);
-    while let Some(e) = source {
-        text.push_str(&e.to_string().to_ascii_lowercase());
-        text.push(' ');
-        source = e.source();
-    }
-    if text.contains("certificate") || text.contains("invalid peer") || text.contains("tls handshake") || text.contains("handshake") {
-        NcError::Certificate
-    } else if text.contains("dns error") || text.contains("failed to lookup") || text.contains("nodename nor servname") {
-        NcError::NotFound
-    } else if error.is_timeout() || error.is_connect() {
-        NcError::Unreachable
-    } else {
-        NcError::Failed
+    crate::http::classify(error).into()
+}
+
+impl From<crate::http::Transport> for NcError {
+    fn from(t: crate::http::Transport) -> NcError {
+        use crate::http::Transport;
+        match t {
+            Transport::NotFound => NcError::NotFound,
+            Transport::Unreachable => NcError::Unreachable,
+            Transport::Certificate => NcError::Certificate,
+            Transport::Failed => NcError::Failed,
+        }
     }
 }
 
@@ -423,6 +387,7 @@ mod tests {
     use super::*;
     use std::io::{BufRead, BufReader, Read, Write};
     use std::net::TcpListener;
+    use std::sync::Arc;
 
     fn base(input: &str) -> String {
         normalize(input).unwrap().base

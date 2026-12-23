@@ -131,6 +131,18 @@ Drei Stufen, wählbar, mit Empfehlung in der App:
   offline_access`, damit „Quelle nur lesen“ auch vom Token erzwungen wird.
   Als Ziel (#23) eine eigene Zustimmung zu `Files.ReadWrite.All`, als
   eigener Token im Schlüsselbund.
+- **Umsetzung in #7** (`src-tauri/src/onedrive.rs`):
+  - OAuth im Rust-Kern statt `rclone authorize`: PKCE (S256), Antwort an
+    `http://localhost:<freier Port>`, Autorität `consumers`.
+  - Firmenkonten scheitern schon bei Microsoft; was durchkommt, prüft
+    `/me/drive` (`driveType` muss `personal` sein).
+  - rclone bekommt `client_id`, `drive_id`, `drive_type`, das Token sowie
+    `access_scopes` (nur lesen) und `tenant = consumers`. Die Rückfrage
+    von `config/create` (Befund aus #3) stört damit nicht mehr: Das Konto
+    ist vollständig, bevor rclone fragen würde.
+  - Die Allowlist lässt je Backend nur bekannte Konto-Optionen zu
+    (`BACKEND_PARAMS`), z. B. kein `expose_onenote_files`, `encoding` oder
+    `links`.
 
 ### OneDrive-Inhalte, die keine Dateien sind
 
