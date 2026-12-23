@@ -60,6 +60,9 @@ pub struct Checked {
     /// Path in the destination folder (differs when renamed).
     pub dest: String,
     pub size: u64,
+    /// Modification time in the source, seconds since 1970 (0 if unknown).
+    #[serde(default)]
+    pub mtime: i64,
     pub verdict: Verdict,
     /// How it was checked: `"size"` or a checksum kind such as `"sha1"`.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -195,6 +198,7 @@ pub fn compare(source: &[Entry], dest: &[Entry], job: &Job, failures: &[Failure]
             source: path.clone(),
             dest: renamed.get(&nfc(path)).map(|to| (*to).to_owned()).unwrap_or_else(|| path.clone()),
             size: entry.file.size,
+            mtime: entry.file.mtime,
             verdict: Verdict::Same,
             method: None,
             group: None,

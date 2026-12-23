@@ -129,5 +129,7 @@ auftauchen.
 | Prüfen | check | Vergleich jeder kopierten Datei mit der Quelle (Größe, Prüfsumme) |
 | Prüfsumme | checksum | Fingerabdruck des Inhalts einer Datei |
 | Bericht | report | Ergebnis eines Laufs: kopiert, übersprungen, fehlgeschlagen |
+| Bericht sichern | save report | speichert den Bericht als Markdown und CSV an einem Ort, den die Person wählt |
+| Kopiert und geprüft / War schon da / Übersprungen / Nicht kopiert / Im Ziel anders / Fehlt im Ziel / Nicht geprüft | copied and checked / already there / skipped / not copied / different in the destination / missing in the destination / not checked | die Kategorien im Bericht, Probleme zuerst |
 | Fortsetzen | resume | einen unterbrochenen Lauf weiterführen, ohne Kopiertes erneut zu übertragen |
 | unterbrochen | interrupted | ein Umzug, der vor dem Ende stehen blieb, ohne dass die Person pausiert hat: Umzug beendet oder abgestürzt, Mac neu gestartet; beim nächsten Start „Weitermachen“ anbieten, nie „abgebrochen“ oder „Absturz“ |

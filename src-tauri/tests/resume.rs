@@ -143,6 +143,14 @@ fn goes_on_after_rclone_was_killed_without_copying_twice() {
     assert_eq!(common::snapshot(&tmp.0.join("quelle")), before);
     assert_eq!(app.runs.state(&id).unwrap().stage, Stage::Done);
     assert!(app.runs.unfinished().is_none());
+
+    // The report names every file as copied and checked.
+    use umzug_lib::report::{self, Lang, Status};
+    let written = report::write(&app.runs, &app.accounts, app.rclone.redactor(), &id, Lang::De).unwrap();
+    assert_eq!(written.count(Status::Copied), 8);
+    let csv = std::fs::read_to_string(app.runs.file(&id, report::CSV).unwrap()).unwrap();
+    assert_eq!(csv.matches(",copied,").count(), 8, "{csv}");
+    assert!(app.runs.file(&id, report::MARKDOWN).unwrap().exists());
 }
 
 #[test]

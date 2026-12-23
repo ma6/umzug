@@ -319,6 +319,9 @@ pub struct Preview {
     /// Every source file with a name problem or a different copy in the
     /// destination: what becomes of it under each choice.
     pub affected: Vec<Affected>,
+    /// Source paths of the files that are done already (for the report).
+    #[serde(default)]
+    pub done: Vec<String>,
 }
 
 /// A file that needs a decision, and its destination path for each fix.
@@ -356,6 +359,7 @@ pub fn analyse(source: &Listing, dest: &Listing, rules: &Rules, links: &[String]
         free,
         groups: Vec::new(),
         affected: Vec::new(),
+        done: Vec::new(),
     };
     // Items by (group, path of the problematic component).
     let mut items: BTreeMap<(Group, String), Item> = BTreeMap::new();
@@ -386,6 +390,7 @@ pub fn analyse(source: &Listing, dest: &Listing, rules: &Rules, links: &[String]
                 Some(there) if same(file, there) => {
                     preview.done_files += 1;
                     preview.done_bytes += file.size;
+                    preview.done.push(file.path.clone());
                 }
                 Some(_) => {
                     add(Group::Existing, file.path.clone(), None, None, file.size);
@@ -414,6 +419,7 @@ pub fn analyse(source: &Listing, dest: &Listing, rules: &Rules, links: &[String]
         if found.iter().any(|there| same(file, there)) {
             preview.done_files += 1;
             preview.done_bytes += file.size;
+            preview.done.push(file.path.clone());
             continue;
         }
         let there = found.first();
@@ -730,6 +736,7 @@ mod tests {
         let preview = analyse(&source, &dest, &strict(), &["Verknüpfung".into()], Some(1_000));
         assert_eq!((preview.files, preview.bytes), (8, 126));
         assert_eq!((preview.done_files, preview.done_bytes), (3, 37), "NFC name, a second of difference, and the renamed .part");
+        assert_eq!(preview.done.len(), 3);
         assert_eq!((preview.new_files, preview.new_bytes), (1, 30));
         let group = |g: Group| preview.groups.iter().find(|s| s.group == g).cloned();
         assert_eq!(group(Group::Existing).unwrap().items[0].path, "Anders.txt");

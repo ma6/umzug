@@ -6,6 +6,7 @@ pub mod nextcloud;
 pub mod onedrive;
 pub mod preview;
 pub mod rclone;
+pub mod report;
 pub mod run;
 pub mod secrets;
 pub mod verify;
@@ -631,6 +632,7 @@ async fn copy_start(
     runs: State<'_, RunsState>,
     copying: State<'_, CopyState>,
     run: String,
+    lang: Option<String>,
 ) -> Result<(), String> {
     use tauri::Emitter;
     let accounts = accounts_of(&state)?;
@@ -687,10 +689,98 @@ async fn copy_start(
         if let Err(e) = accounts.sync_tokens(&rclone) {
             eprintln!("tokens: {e}");
         }
+        // The report, also when the check did not run to the end.
+        if !end.paused
+            && let Err(e) = report::write(&runs, &accounts, rclone.redactor(), &end.run, menu::Lang::parse(lang.as_deref().unwrap_or("en")))
+        {
+            eprintln!("{e}");
+        }
         *app.state::<CopyState>().0.lock().expect("copy lock") = None;
         let _ = app.emit(COPY_END, end);
     });
     Ok(())
+}
+
+/// The report as the interface shows it: the summary and per status the
+/// first entries. The full report is in the files.
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+struct ReportView {
+    from: String,
+    to: String,
+    started: Option<u64>,
+    finished: Option<u64>,
+    level: verify::Level,
+    hash: Option<String>,
+    checked: bool,
+    groups: Vec<ReportGroup>,
+}
+
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+struct ReportGroup {
+    status: report::Status,
+    count: u64,
+    items: Vec<report::Line>,
+}
+
+/// How many entries of a status the interface lists.
+const REPORT_ITEMS: usize = 200;
+
+/// Builds the report of a run in the language of the interface. Errors:
+/// `missingRun`.
+#[tauri::command]
+async fn report_view(state: State<'_, AccountsState>, rclone: State<'_, RcloneState>, runs: State<'_, RunsState>, run: String, lang: String) -> Result<ReportView, String> {
+    let accounts = accounts_of(&state)?;
+    let runs = runs_of(&runs)?;
+    let rclone = rclone.get().map_err(|_| "unavailable".to_owned())?;
+    blocking(move || {
+        let r = report::build(&runs, &accounts, rclone.redactor(), &run, menu::Lang::parse(&lang)).map_err(key)?;
+        let groups = report::Status::ALL
+            .iter()
+            .map(|status| ReportGroup {
+                status: *status,
+                count: r.count(*status),
+                items: r.lines.iter().filter(|l| l.status == *status).take(REPORT_ITEMS).cloned().collect(),
+            })
+            .filter(|g| g.count > 0)
+            .collect();
+        Ok(ReportView { from: r.from, to: r.to, started: r.started, finished: r.finished, level: r.level, hash: r.hash, checked: r.checked, groups })
+    })
+    .await
+}
+
+/// Where the report was saved.
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+struct Saved {
+    markdown: String,
+    csv: String,
+}
+
+/// Saves the report at `path` (Markdown) and the CSV next to it. Errors:
+/// `missingRun`, `csvExists` (ask, then call again with `replace`),
+/// `failed`.
+#[tauri::command]
+async fn report_save(
+    state: State<'_, AccountsState>,
+    rclone: State<'_, RcloneState>,
+    runs: State<'_, RunsState>,
+    run: String,
+    path: String,
+    replace: bool,
+    lang: String,
+) -> Result<Saved, String> {
+    let accounts = accounts_of(&state)?;
+    let runs = runs_of(&runs)?;
+    let rclone = rclone.get().map_err(|_| "unavailable".to_owned())?;
+    blocking(move || {
+        let lang = menu::Lang::parse(&lang);
+        let r = report::build(&runs, &accounts, rclone.redactor(), &run, lang).map_err(key)?;
+        let (md, csv) = report::save(&r, rclone.redactor(), std::path::Path::new(&path), replace, lang).map_err(key)?;
+        Ok(Saved { markdown: md.display().to_string(), csv: csv.display().to_string() })
+    })
+    .await
 }
 
 /// Pauses the copying run; `copy://end` follows with `paused`.
@@ -896,7 +986,9 @@ pub fn run() {
             preview_confirm,
             copy_start,
             copy_pause,
-            copy_status
+            copy_status,
+            report_view,
+            report_save
         ])
         .build(tauri::generate_context!())
         .expect("error while building tauri application")

@@ -37,6 +37,9 @@ url = "2"
 ring = { version = "0.17", default-features = false }
 # Names in NFC for comparing (preview.rs). Already in the tree through url.
 icu_normalizer = { version = "2", default-features = false, features = ["compiled_data"] }
+# Local time in the report (report.rs). Already in the tree.
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
 
 # https://tauri.app/concept/size/#cargo-configuration
 [profile.release]

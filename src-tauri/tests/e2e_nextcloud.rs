@@ -504,12 +504,24 @@ fn a_copy_names_each_file_that_failed() {
     let store = Arc::new(Keychain::new(TEST_SERVICE));
     let mut cleanup = Cleanup { store, ids: Vec::new(), nextcloud: &nextcloud, folder: common::unique("e2e-fehler") };
     let run = copy_run(&tmp, &nextcloud, &mut cleanup);
-    let outcome = umzug_lib::copy::run(&run.rclone, &run.accounts, &run.runs, &run.id, &AtomicBool::new(false), &quick(), &mut |_| {}).unwrap();
-    assert_eq!(outcome.failures.len(), 1, "{:?}", outcome.failures);
-    assert_eq!(outcome.failures[0].path, "2 MB.bin");
-    assert!(outcome.failures[0].reason.contains("413"), "{:?}", outcome.failures);
+    let ended = umzug_lib::run::go(&run.rclone, &run.accounts, &run.runs, &run.id, &AtomicBool::new(false), &quick(), &mut |_| {}).unwrap();
+    let umzug_lib::run::Ended::Done { failures, .. } = ended else { panic!("not done") };
+    assert_eq!(failures.len(), 1, "{failures:?}");
+    assert_eq!(failures[0].path, "2 MB.bin");
+    assert!(failures[0].reason.contains("413"), "{failures:?}");
     let (files, _) = listing(&run.rclone, &run.dst_fs);
     assert_eq!(files.keys().collect::<Vec<_>>(), ["klein.txt"]);
+
+    // The report names the file and says what to do.
+    use umzug_lib::report::{self, Lang, Status};
+    let written = report::write(&run.runs, &run.accounts, run.rclone.redactor(), &run.id, Lang::De).unwrap();
+    let failed: Vec<_> = written.lines.iter().filter(|l| l.status == Status::Failed).collect();
+    assert_eq!(failed.len(), 1);
+    assert_eq!(failed[0].source, "2 MB.bin");
+    assert!(failed[0].advice.contains("größer, als dein Anbieter erlaubt"), "{}", failed[0].advice);
+    assert_eq!(written.count(Status::Copied), 1);
+    let md = std::fs::read_to_string(run.runs.file(&run.id, report::MARKDOWN).unwrap()).unwrap();
+    assert!(md.contains("## Nicht kopiert (1)") && md.contains("`2 MB.bin`"), "{md}");
 }
 
 #[test]

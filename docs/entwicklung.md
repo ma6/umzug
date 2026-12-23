@@ -110,6 +110,7 @@ src-tauri/               Rust-Kern
   src/preview.rs         Vorschau: beide Seiten lesen, Namensregeln, Umbenennen, Auftrag
   src/copy.rs            Kopieren: Auftrag ausführen, Fortschritt, Pause, Warten aufs Netz
   src/verify.rs          Prüfen: jede Datei mit der Quelle vergleichen (drei Stufen)
+  src/report.rs          Bericht aus dem Journal: Markdown und CSV, de/en, was zu tun ist
   src/rclone/            rclone-Sidecar: Start, rc-Aufrufe, Allowlist, Anmeldung über rclone (login.rs)
   tests/rclone_daemon.rs echtes rclone gegen Temp-Ordner: kopieren, prüfen, ablehnen
   tests/e2e_local.rs     Ende-zu-Ende Ordner → Ordner mit den Testdateien
@@ -452,6 +453,7 @@ in `runs/<id>/` aktuell:
 | `copied.json` | Ende des Kopierens mit den Fehlern je Datei |
 | `results.jsonl` | jede gelesene Prüfsumme sofort als eine Zeile (Seite, Pfad, Größe, Datum, Art) |
 | `verified.json` | Ergebnis der Prüfung |
+| `bericht.md`, `bericht.csv` | Bericht des letzten Endes (siehe Bericht) |
 
 - `preview_confirm` beginnt den Lauf neu (`Runs::confirm`: `copied.json`,
   `verified.json`, `results.jsonl` weg, `stage` `confirmed`).
@@ -515,6 +517,39 @@ Stufe steht in `decisions.json` (`verify`, Standard `thorough`).
 - **Pause** während der Prüfung: `copy://end` mit `paused`;
   „Weitermachen“ prüft weiter und liest nur, was noch fehlt (siehe
   Fortsetzen).
+
+## Bericht
+
+`src-tauri/src/report.rs` baut den Bericht nur aus dem Journal, nie aus
+rclone, und lässt sich daher jederzeit neu bauen:
+
+- **Kategorien** (`report::Status`, zugleich die Schlüssel in der CSV):
+  `failed`, `differs`, `missing`, `skipped`, `unchecked`, `copied`,
+  `existing`. „War schon da“ kommt aus `preview.json` (`done`, die Pfade
+  gleicher Dateien), alles andere aus `verified.json`. Fehlt die Prüfung,
+  nennt der Bericht, was er kennt (übersprungen, fehlgeschlagen, schon da),
+  und zählt den Rest als `unchecked`.
+- **Was zu tun ist:** `advice` ordnet den Grund von rclone ein (413, 507
+  oder Quota, 423, 401/403, Netz, sonst „noch einmal starten“); jede
+  Gruppe der Vorschau hat ihren Hinweis.
+- **Texte** de/en in Rust (`menu::Lang`), weil der Bericht auch ohne Fenster
+  entsteht. `copy_start` bekommt dafür `lang`.
+- **Markdown:** Von, Nach, Zeitraum (Ortszeit über `libc::localtime_r`),
+  Prüfstufe, Zahlen, dann je Problemart und für Übersprungenes höchstens
+  1000 Einträge. Pfade in Backticks, lang genug für Backticks im Namen.
+- **CSV:** BOM, Komma, CRLF, RFC-4180-Anführungszeichen, Datum ISO 8601
+  UTC. Felder mit `=`, `+`, `-`, `@`, Tab oder CR am Anfang bekommen ein
+  `'` davor (keine Formeln in Tabellen).
+- **Geheimnisse:** Gründe gehen beim Bauen und jeder Text beim Schreiben
+  noch einmal durch den Redactor (Test
+  `sorts_each_file_from_the_journal`).
+- **Wann:** am Ende jedes Laufs, der nicht pausiert wurde, auch wenn die
+  Prüfung scheiterte, nach `runs/<id>/bericht.*`. `report_view(run, lang)`
+  liefert der Oberfläche die Zahlen und je Kategorie 200 Einträge;
+  `report_save(run, path, replace, lang)` schreibt `.md` und die `.csv`
+  daneben. Eine vorhandene CSV ersetzt es nur mit `replace` (sonst
+  `csvExists`, die Oberfläche fragt), weil der Sichern-Dialog nur nach der
+  `.md` fragt.
 
 ## Zugangsdaten
 

@@ -14,10 +14,12 @@
     "core:window:allow-show",
     "core:window:allow-unminimize",
     "opener:default",
+    "opener:allow-reveal-item-in-dir",
     "os:default",
     "store:default",
     "dialog:allow-ask",
     "dialog:allow-open",
+    "dialog:allow-save",
     "updater:default",
     "process:allow-restart"
   ]

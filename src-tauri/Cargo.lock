@@ -4138,6 +4138,7 @@ name = "umzug"
 version = "0.1.0"
 dependencies = [
  "icu_normalizer",
+ "libc",
  "reqwest",
  "ring",
  "rustls",
