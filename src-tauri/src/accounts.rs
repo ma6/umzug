@@ -380,6 +380,14 @@ impl Accounts {
         Ok(())
     }
 
+    /// Hands an account to rclone unless it has it already.
+    pub fn ensure_active(&self, rclone: &Rclone, id: &str) -> Result<(), AccountError> {
+        if self.active.lock().expect("active lock").contains(id) {
+            return Ok(());
+        }
+        self.activate(rclone, id)
+    }
+
     /// Writes tokens that rclone renewed back to the keychain. Returns how
     /// many changed. rclone's answers are never logged or passed on.
     pub fn sync_tokens(&self, rclone: &Rclone) -> Result<usize, AccountError> {

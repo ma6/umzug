@@ -69,5 +69,12 @@ fn copies_a_folder_on_the_mac_to_another_one_by_one() {
     let back = rclone.call("sync/copy", json!({"srcFs": dst_fs, "dstFs": src_fs})).unwrap_err();
     assert!(matches!(back, RcError::Denied(_)), "{back}");
     assert_eq!(common::snapshot(&src), before, "the source changed");
+
+    // Choosing a folder (#8) lists the folders, nothing else, and only reads.
+    let mut expected: Vec<String> = dirs(&before).into_iter().filter(|d| !d.contains('/')).collect();
+    expected.sort_by_key(|n| n.to_lowercase());
+    assert_eq!(umzug_lib::run::folders(&rclone, &accounts, &a.id, "").unwrap(), expected);
+    assert_eq!(umzug_lib::run::folders(&rclone, &accounts, &a.id, "fehlt"), Err(umzug_lib::run::Reach::NotFound));
+    assert_eq!(common::snapshot(&src), before, "listing changed the source");
     rclone.stop();
 }

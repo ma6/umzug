@@ -110,6 +110,9 @@ auftauchen.
 | Adresse (Nextcloud) | address | so, wie man die Nextcloud im Browser aufruft; nie „URL“ oder „Server“ |
 | Verbinden | connect | ein Konto zu Umzug hinzufügen, immer über die Anmeldung im Browser |
 | Im Browser anmelden | sign in in your browser | Anmeldung bei der Nextcloud selbst; Umzug sieht das Passwort nie |
+| Was wohin | what goes where | Schritt 2: Quelle („Von“) und Ziel („Nach“) wählen |
+| Oberste Ebene | top level | der Anfang eines Speicherorts, ohne Unterordner; als Auswahl der Quelle „Alles“ |
+| Aus OneDrive | from OneDrive | Name des neuen Zielordners, Standard; nummeriert, falls es ihn gibt |
 | Bei Microsoft anmelden | sign in with Microsoft | Anmeldung für OneDrive im Browser; Umzug bittet nur ums Lesen |
 | Privates Microsoft-Konto | personal Microsoft account | Outlook.com, Hotmail, Live; nicht das Konto einer Firma, Schule oder Uni |
 | Speicherort | location | ein Konto oder ein Ordner auf deinem Mac, zwischen denen Umzug kopiert; Liste „Deine Speicherorte“ |

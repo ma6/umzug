@@ -289,4 +289,15 @@ fn finds_the_test_nextcloud_and_adds_an_account_from_a_login() {
     assert_eq!(copy(&rclone, &accounts.fs(&local.id, "").unwrap(), &dst_fs), None);
     let (files, _) = listing(&rclone, &dst_fs);
     assert_eq!(files.get("Brief.txt"), Some(&(1000, 1_600_000_000)));
+
+    // Choosing a folder (#8): the new folder is listed at the top level,
+    // and a plan with the destination inside the source is refused.
+    let top = umzug_lib::run::folders(&rclone, &accounts, &account.id, "").unwrap();
+    assert!(top.contains(&cleanup.folder), "{top:?}");
+    assert_eq!(umzug_lib::run::folders(&rclone, &accounts, &account.id, &cleanup.folder).unwrap(), Vec::<String>::new());
+    let side = |folder: &str| umzug_lib::run::Side { account: account.id.clone(), folder: folder.into() };
+    assert_eq!(
+        umzug_lib::run::check(&accounts, &side(""), &side(&cleanup.folder)),
+        Err(umzug_lib::run::PlanProblem::DestInsideSource)
+    );
 }

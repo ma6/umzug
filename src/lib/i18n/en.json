@@ -165,5 +165,66 @@
       "failed": "That did not work. Try again."
     },
     "retry": "Try Again"
+  },
+  "steps": {
+    "label": "Steps",
+    "places": "Locations",
+    "choose": "What goes where",
+    "preview": "Preview",
+    "copy": "Copy",
+    "report": "Report",
+    "current": "current step"
+  },
+  "wizard": {
+    "next": "Continue",
+    "back": "Back",
+    "needTwo": "A move needs at least two locations: one to copy from and one to copy to."
+  },
+  "choose": {
+    "title": "What goes where?",
+    "intro": "Choose where Umzug copies from and to. Everything in the chosen folder is copied, with all its folders. Umzug changes nothing in the original.",
+    "from": "From",
+    "to": "To",
+    "place": "Location",
+    "folder": "Folder",
+    "everything": "Everything",
+    "chooseFolder": "Choose Folder…",
+    "otherFolder": "Choose Another Folder…",
+    "newFolder": "Into a new folder “{name}”",
+    "newFolderHint": "Recommended: nothing gets mixed with what is already there.",
+    "ownFolder": "Into a folder you choose",
+    "newName": "From {name}",
+    "saved": "Choice saved.",
+    "error": {
+      "missingAccount": "One of the locations is missing. Choose it again.",
+      "badFolder": "This folder cannot be used. Choose another one.",
+      "same": "From and To are the same folder. Choose another folder as the destination.",
+      "destInsideSource": "The destination is inside the folder being copied. Umzug would copy the copy. Choose a destination outside it.",
+      "sourceInsideDest": "The folder being copied is inside the destination. Choose a destination that does not contain it.",
+      "unavailable": "Umzug is not ready yet. Wait a moment and try again.",
+      "failed": "That did not work. Try again."
+    }
+  },
+  "picker": {
+    "title": "Folders in “{place}”",
+    "top": "Top level",
+    "path": "Path",
+    "loading": "Umzug is reading the folders…",
+    "empty": "There are no more folders here.",
+    "open": "Open “{name}”",
+    "choose": "Choose This Folder",
+    "cancel": "Cancel",
+    "error": {
+      "notFound": "This folder no longer exists. Go back one level.",
+      "denied": "The sign-in has expired. Connect the location again: go back to “Locations”, remove it and connect it once more.",
+      "unreachable": "No connection. Check your internet connection and try again.",
+      "unavailable": "Umzug is not ready yet. Wait a moment and try again.",
+      "failed": "The folders could not be read. Try again."
+    },
+    "retry": "Try Again"
+  },
+  "preview": {
+    "title": "Preview",
+    "intro": "Next, Umzug shows here what will be copied and what cannot be."
   }
 }

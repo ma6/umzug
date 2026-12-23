@@ -148,6 +148,21 @@ replaces the old app password.
   the limits for large files and long uploads. Umzug says so under the
   account and checks before copying whether everything fits.
 
+### Choose what goes where
+
+1. Once you have at least two locations, click **Continue**.
+2. Under **From**, choose the location and, with **Choose Folder…**, a
+   folder in it. Without a folder, Umzug copies **Everything**.
+3. Under **To**, choose the destination. By default Umzug copies into a
+   new folder at its top level, for example “From OneDrive”, so nothing
+   gets mixed with what is already there. You can choose another folder
+   instead.
+4. Click **Continue**. Umzug refuses a destination inside the folder being
+   copied, and the other way round.
+
+The steps of a move are listed in the sidebar; you can go back to an
+earlier one at any time. Umzug remembers your choice for the next time.
+
 ### Add a folder on your Mac
 
 A folder on your Mac can be the source or the destination of a move. It is

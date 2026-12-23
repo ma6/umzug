@@ -12,6 +12,7 @@
   import { onedrive } from "$lib/onedrive.svelte";
   import NextcloudConnect from "./NextcloudConnect.svelte";
   import OneDriveConnect from "./OneDriveConnect.svelte";
+  import { wizard } from "$lib/wizard.svelte";
 
   onMount(() => {
     void places.load();
@@ -99,6 +100,15 @@
       </button>
     </div>
   {/if}
+
+  <div class="places__next">
+    {#if places.loaded && places.list.length < 2}
+      <p class="text-secondary">{t("wizard.needTwo")}</p>
+    {/if}
+    <button class="button button--primary" type="button" disabled={places.list.length < 2} onclick={() => wizard.go("choose")}>
+      {t("wizard.next")}
+    </button>
+  </div>
 </section>
 
 <style>
@@ -169,6 +179,14 @@
 
   .place__note {
     font-size: var(--font-size-sm);
+  }
+
+  .places__next {
+    display: grid;
+    justify-items: end;
+    gap: var(--space-2);
+    padding-top: var(--space-3);
+    border-top: var(--border-width) solid var(--separator);
   }
 
   .places__error {

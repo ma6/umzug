@@ -11,6 +11,10 @@
   import { UPDATE_FOUND, UPDATE_INSTALL, updater } from "$lib/update/updater.svelte";
   import UpdateNotice from "$lib/components/UpdateNotice.svelte";
   import PlacesList from "$lib/components/PlacesList.svelte";
+  import ChooseStep from "$lib/components/ChooseStep.svelte";
+  import PreviewStep from "$lib/components/PreviewStep.svelte";
+  import StepList from "$lib/components/StepList.svelte";
+  import { wizard } from "$lib/wizard.svelte";
 
   function openSettings() {
     void invoke("open_settings", { title: t("settings.title") });
@@ -52,13 +56,20 @@
 <div class="layout">
   <nav class="sidebar" aria-label={t("sidebar.label")}>
     <div class="titlebar" data-tauri-drag-region></div>
+    <StepList />
     <UpdateNotice />
   </nav>
 
   <main class="content">
     <div class="titlebar" data-tauri-drag-region></div>
     <div class="page">
-      <PlacesList />
+      {#if wizard.step === "places"}
+        <PlacesList />
+      {:else if wizard.step === "choose"}
+        <ChooseStep />
+      {:else}
+        <PreviewStep />
+      {/if}
     </div>
   </main>
 </div>

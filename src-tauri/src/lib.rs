@@ -4,6 +4,7 @@ mod menu;
 pub mod nextcloud;
 pub mod onedrive;
 pub mod rclone;
+pub mod run;
 pub mod secrets;
 
 use std::sync::{Arc, Mutex};
@@ -385,6 +386,62 @@ fn nextcloud_login_cancel(state: State<'_, NextcloudLogin>) {
     }
 }
 
+/// Runs: their plans and, later, journals; `None` without an app data
+/// folder.
+struct RunsState(Option<Arc<run::Runs>>);
+
+fn runs_of(state: &RunsState) -> Result<Arc<run::Runs>, String> {
+    state.0.clone().ok_or_else(|| "unavailable".to_owned())
+}
+
+fn key<T: serde::Serialize>(value: T) -> String {
+    serde_json::to_value(value).ok().and_then(|v| v.as_str().map(str::to_owned)).unwrap_or_else(|| "failed".into())
+}
+
+/// The folders directly in `folder` of an account, for choosing what to
+/// copy and where to. Only reads. Errors are `run::Reach` keys.
+#[tauri::command]
+async fn folders_list(
+    state: State<'_, AccountsState>,
+    rclone: State<'_, RcloneState>,
+    account: String,
+    folder: String,
+) -> Result<Vec<String>, String> {
+    let accounts = accounts_of(&state)?;
+    let rclone = rclone.get().map_err(|_| "unavailable".to_owned())?;
+    blocking(move || run::folders(&rclone, &accounts, &account, &folder).map_err(key)).await
+}
+
+/// Checks and keeps the choice of source and destination. Errors are
+/// `run::PlanProblem` keys.
+#[tauri::command]
+async fn run_create(
+    state: State<'_, AccountsState>,
+    runs: State<'_, RunsState>,
+    source: run::Side,
+    dest: run::Side,
+) -> Result<run::RunPlan, String> {
+    let accounts = accounts_of(&state)?;
+    let runs = runs_of(&runs)?;
+    blocking(move || {
+        runs.create(&accounts, source, dest).map_err(|e| match e {
+            run::RunError::Plan(problem) => key(problem),
+            run::RunError::Io(error) => {
+                eprintln!("{error}");
+                "failed".into()
+            }
+        })
+    })
+    .await
+}
+
+/// The newest plan, to show the last choice again.
+#[tauri::command]
+async fn run_latest(runs: State<'_, RunsState>) -> Result<Option<run::RunPlan>, String> {
+    let runs = runs_of(&runs)?;
+    blocking(move || Ok(runs.latest())).await
+}
+
 /// The OneDrive login running in the browser, if any: its page and the
 /// flag that cancels it. The verifier stays in the login thread.
 #[derive(Default)]
@@ -521,6 +578,7 @@ pub fn run() {
         .manage(OneDriveLogin::default())
         .setup(|app| {
             app.manage(load_accounts(app.handle()));
+            app.manage(RunsState(app.path().app_data_dir().ok().map(|dir| Arc::new(run::Runs::new(dir.join("runs"))))));
             start_rclone(app.handle());
             start_token_sync(app.handle());
             create_main_window(app.handle())?;
@@ -566,7 +624,10 @@ pub fn run() {
             onedrive_available,
             onedrive_login_start,
             onedrive_login_reopen,
-            onedrive_login_cancel
+            onedrive_login_cancel,
+            folders_list,
+            run_create,
+            run_latest
         ])
         .build(tauri::generate_context!())
         .expect("error while building tauri application")

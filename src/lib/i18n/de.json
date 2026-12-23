@@ -165,5 +165,66 @@
       "failed": "Das hat nicht geklappt. Versuche es noch einmal."
     },
     "retry": "Noch einmal versuchen"
+  },
+  "steps": {
+    "label": "Schritte",
+    "places": "Speicherorte",
+    "choose": "Was wohin",
+    "preview": "Vorschau",
+    "copy": "Kopieren",
+    "report": "Bericht",
+    "current": "aktueller Schritt"
+  },
+  "wizard": {
+    "next": "Weiter",
+    "back": "Zurück",
+    "needTwo": "Für einen Umzug brauchst du mindestens zwei Speicherorte: einen, von dem kopiert wird, und einen, wohin."
+  },
+  "choose": {
+    "title": "Was soll wohin?",
+    "intro": "Wähle, von wo Umzug kopiert und wohin. Kopiert wird alles im gewählten Ordner, mit allen Unterordnern. Am Original ändert Umzug nichts.",
+    "from": "Von",
+    "to": "Nach",
+    "place": "Speicherort",
+    "folder": "Ordner",
+    "everything": "Alles",
+    "chooseFolder": "Ordner wählen …",
+    "otherFolder": "Anderen Ordner wählen …",
+    "newFolder": "In einen neuen Ordner „{name}“",
+    "newFolderHint": "Empfohlen: So mischt sich nichts mit dem, was schon da ist.",
+    "ownFolder": "In einen Ordner, den du wählst",
+    "newName": "Aus {name}",
+    "saved": "Auswahl gespeichert.",
+    "error": {
+      "missingAccount": "Einer der Speicherorte fehlt. Wähle ihn neu.",
+      "badFolder": "Dieser Ordner lässt sich nicht verwenden. Wähle einen anderen.",
+      "same": "Von und Nach sind derselbe Ordner. Wähle einen anderen Ordner als Ziel.",
+      "destInsideSource": "Das Ziel liegt in dem Ordner, der kopiert wird. Umzug würde die Kopie mitkopieren. Wähle ein Ziel außerhalb.",
+      "sourceInsideDest": "Der Ordner, der kopiert wird, liegt im Ziel. Wähle ein Ziel, das ihn nicht enthält.",
+      "unavailable": "Umzug ist noch nicht bereit. Warte einen Moment und versuche es noch einmal.",
+      "failed": "Das hat nicht geklappt. Versuche es noch einmal."
+    }
+  },
+  "picker": {
+    "title": "Ordner in „{place}“",
+    "top": "Oberste Ebene",
+    "path": "Pfad",
+    "loading": "Umzug liest die Ordner …",
+    "empty": "Hier sind keine weiteren Ordner.",
+    "open": "„{name}“ öffnen",
+    "choose": "Diesen Ordner wählen",
+    "cancel": "Abbrechen",
+    "error": {
+      "notFound": "Diesen Ordner gibt es nicht mehr. Geh eine Ebene zurück.",
+      "denied": "Die Anmeldung ist abgelaufen. Verbinde den Speicherort neu: Geh zurück zu „Speicherorte“, entferne ihn und verbinde ihn noch einmal.",
+      "unreachable": "Keine Verbindung. Prüfe deine Internetverbindung und versuche es noch einmal.",
+      "unavailable": "Umzug ist noch nicht bereit. Warte einen Moment und versuche es noch einmal.",
+      "failed": "Die Ordner ließen sich nicht lesen. Versuche es noch einmal."
+    },
+    "retry": "Noch einmal versuchen"
+  },
+  "preview": {
+    "title": "Vorschau",
+    "intro": "Als Nächstes zeigt Umzug hier, was kopiert wird und was nicht geht."
   }
 }

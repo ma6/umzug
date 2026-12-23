@@ -89,6 +89,8 @@ src/                     Oberfläche (SvelteKit, nur Client, kein SSR)
   lib/accounts.svelte.ts Speicherorte: Liste, Ordner hinzufügen, entfernen
   lib/nextcloud.svelte.ts Nextcloud verbinden: Adresse, Warnung, Anmeldung im Browser
   lib/onedrive.svelte.ts OneDrive verbinden: Anmeldung bei Microsoft im Browser
+  lib/wizard.svelte.ts   Schritte des Umzugs (Seitenleiste: StepList)
+  lib/choose.svelte.ts   Was wohin: Quelle, Ziel, Ordner durchsuchen (FolderPicker)
   lib/settings.svelte.ts Einstellungen (tauri-plugin-store, fensterübergreifend)
   lib/theme.ts           hell/dunkel nach dem System oder nach Wahl
   lib/platform.ts        Plattform-Erkennung und Verhaltensunterschiede
@@ -101,6 +103,7 @@ src-tauri/               Rust-Kern
   src/http.rs            HTTP-Client für eigene Aufrufe (Zertifikate von macOS)
   src/nextcloud.rs       Nextcloud finden, Login Flow v2, Konto und Regeln abfragen
   src/onedrive.rs        OneDrive: OAuth mit PKCE, Token, Graph nur lesend
+  src/run.rs             Lauf: Quelle und Ziel prüfen, Plan in runs/<id>/, Ordner auflisten
   src/rclone/            rclone-Sidecar: Start, rc-Aufrufe, Allowlist (siehe unten)
   tests/rclone_daemon.rs echtes rclone gegen Temp-Ordner: kopieren, prüfen, ablehnen
   tests/e2e_local.rs     Ende-zu-Ende Ordner → Ordner mit den Testdateien
@@ -313,6 +316,30 @@ Laufwerkstyp, und rclone erneuert das Token nur zum Lesen. Erneuerte Tokens
 schreibt `sync_tokens` zurück; Zugangs- und Erneuerungs-Token kommen dabei
 einzeln in den Redactor. `Graph` kennt nur GET. Fehler sind Schlüssel
 (`OdError`, in der Oberfläche `onedrive.error.*`).
+
+## Ablauf und Auswahl
+
+Das Hauptfenster führt in Schritten (`wizard.svelte.ts`): Speicherorte →
+Was wohin → Vorschau → Kopieren → Bericht. Die Seitenleiste zeigt sie
+(`StepList.svelte`); frühere Schritte lassen sich dort wieder öffnen,
+spätere nur über „Weiter“.
+
+**Was wohin** (`ChooseStep.svelte`, `src-tauri/src/run.rs`):
+
+- `folders_list(account, folder)` listet die Ordner direkt in einem Ordner
+  (`operations/list` mit `dirsOnly`), nur lesend. Das Konto wird dafür
+  bei Bedarf an rclone gegeben (`Accounts::ensure_active`). Fehler sind
+  `run::Reach`-Schlüssel (`picker.error.*`).
+- Standard-Ziel ist ein neuer Ordner oben im Ziel, „Aus OneDrive“ bzw.
+  „From OneDrive“ in der Sprache der Oberfläche, nummeriert, falls es ihn
+  schon gibt (`freeName`). rclone legt ihn erst beim Kopieren an.
+- `run_create(source, dest)` prüft mit `run::check`: Beide Konten gibt es,
+  Ordnernamen sind schlicht (kein `..`), und keine Seite liegt in der
+  anderen. Verglichen wird je Speicher: dieselbe Nextcloud-Adresse,
+  dieselbe `drive_id` oder, bei Ordnern auf dem Mac, der aufgelöste Pfad
+  über Kontogrenzen hinweg. Der Plan liegt dann in
+  `runs/<id>/plan.json`; `run_latest` füllt die Auswahl beim nächsten Mal
+  wieder aus.
 
 ## Zugangsdaten
 
