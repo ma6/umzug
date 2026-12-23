@@ -21,7 +21,7 @@ gilt für jede Entscheidung hier.
 Svelte-UI ──invoke──▶ Rust-Kern (Tauri) ──HTTP über Unix-Socket──▶ rclone rcd (Sidecar)
                           │                                          │
                      Schlüsselbund                          OneDrive / Nextcloud / lokal
-                     Lauf-Journal (SQLite, ohne Geheimnisse)
+                     Lauf-Journal (JSON, ohne Geheimnisse)
 ```
 
 - **Rust-Kern** besitzt alles Sicherheitsrelevante: Start und Ende von
@@ -171,10 +171,10 @@ Drei Stufen, wählbar, mit Empfehlung in der App:
   255-Byte-Namen).
 - **Anbieter** (z. B. Hetzner Storage Share, IONOS, Magenta): Dort lässt
   sich nichts einstellen. Die App erkennt bekannte Grenzen (Upload-Größe,
-  Zeitlimits) und erklärt konkret, was das für den Umzug heißt. Ein
-  Test-Upload von 2 Chunks in einen versteckten Ordner `.umzug-probe` würde
-  unbekannte Grenzen vorab zeigen; nur mit Zustimmung in der Vorschau, und
-  weil Löschen tabu ist, bliebe die Datei liegen (siehe offene Fragen).
+  Zeitlimits) und erklärt konkret, was das für den Umzug heißt. **Keine
+  Probedatei** (Martins Entscheidung, 23.12.2026): Unbekannte
+  Upload-Grenzen lernt Umzug aus dem ersten Fehler; die Datei und der
+  Grund stehen im Bericht, mit dem, was zu tun ist.
 - **Umsetzung in #6** (`src-tauri/src/nextcloud.rs`):
   - Die Adresse wird normalisiert: `https://` ergänzt, Pfade in die
     Oberfläche abgeschnitten, Unterordner bleiben.
@@ -227,8 +227,10 @@ Drei Stufen, wählbar, mit Empfehlung in der App:
 - `copy` überspringt Dateien mit gleicher Größe und Änderungszeit; ein
   Neustart des Laufs ist daher das Fortsetzen. Nur die Datei, die gerade
   übertragen wurde, beginnt neu (ehrlich in App und README).
-- Lauf-Journal (SQLite im App-Datenordner): Lauf-Definition, Status,
-  Ergebnisse je Datei. Nach Absturz oder Neustart bietet die App „Lauf
+- Lauf-Journal als JSON-Dateien in `runs/<id>/` im App-Datenordner (Martins
+  Entscheidung, 23.12.2026, statt SQLite: kein neues Crate): `plan.json`,
+  `decisions.json`, `state.json` (atomar geschrieben) und `results.jsonl`
+  (eine Zeile je Datei, nur angehängt). Nach Absturz oder Neustart bietet die App „Lauf
   fortsetzen“ an.
 - Pause = Job stoppen, Weiter = Lauf neu starten.
 - Kein Einschlafen: IOKit-Power-Assertion `PreventUserIdleSystemSleep`,
@@ -334,10 +336,16 @@ gedacht ist. Die Tickets bleiben offen, damit die Ideen nicht verloren gehen.
 | [#24](https://github.com/ma6/umzug/issues/24) | Weitere rclone-Anbieter auf Nachfrage |
 | [#25](https://github.com/ma6/umzug/issues/25) | Freigaben als Liste im Bericht |
 
+## Entscheidungen vom 23.12.2026
+
+- **Keine Probedatei** im Ziel (siehe Nextcloud).
+- **Lauf-Journal als JSON-Dateien**, nicht SQLite (siehe Fortsetzen).
+- **Ziel standardmäßig ein neuer Ordner** oben im Ziel, z. B. „Aus
+  OneDrive“; ein anderer Ordner oder die oberste Ebene ist wählbar (#8).
+- Erweiterungen der Allowlist, mit Test: Überschreiben nur nach Wahl
+  (`IgnoreExisting` erzwungen, außer das Ziel ist für den Lauf freigegeben),
+  `RetriesInterval`, Konto-Optionen je Backend.
+
 ## Offene Fragen
 
-1. **Probedatei in Nextcloud** (bis #9 zu entscheiden): Darf die Vorschau
-   nach Zustimmung eine kleine Datei `.umzug-probe` im Ziel anlegen, um
-   Upload-Grenzen des Anbieters früh zu erkennen? Weil Löschen tabu ist,
-   bliebe sie dort liegen. Sonst lernt die App die Grenzen erst aus Fehlern
-   beim ersten großen Upload.
+Keine.
