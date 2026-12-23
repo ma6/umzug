@@ -79,6 +79,14 @@ Immer über [`src/lib/format.ts`](../src/lib/format.ts), nie von Hand:
 - Keine Verweise auf Positionen („der Kasten rechts“).
 - Fachbegriffe beim ersten Auftreten erklären.
 
+Zwei Tests in `src/lib/i18n/i18n.test.ts` halten das fest:
+
+- **Keine Fachbegriffe:** rclone, Remote, Chunk, Token, WebDAV, OAuth, API,
+  Job, Backend, JSON, sync/synchron kommen in keinem Text vor. Einzige
+  Ausnahme ist `onedrive.browser.rclone` (siehe Glossar).
+- **Fehler sagen, was zu tun ist:** Jeder Text unter `*.error.*` und
+  `*Error.*` hat mindestens zwei Sätze.
+
 ## Beispieldaten
 
 Erfundene Namen mit Umlauten und Sonderzeichen, etwa „Søren Kühn“ oder

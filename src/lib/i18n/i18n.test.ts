@@ -39,6 +39,29 @@ describe("i18n", () => {
     }
   });
 
+  // People without technical knowledge use Umzug (docs/sprache.md).
+  it("uses no jargon", () => {
+    const jargon = /\b(rclone|remote|chunk\w*|token\w*|webdav|oauth|api|job|backend|json|sync\w*|synchron\w*)\b/i;
+    // The one sentence before signing in: the provider's dialog names rclone.
+    const allowed = new Set(["onedrive.browser.rclone"]);
+    for (const locale of ["de", "en"] as const) {
+      for (const key of keysOf(dictionaries[locale]).filter((k) => !allowed.has(k))) {
+        expect(t(key, undefined, locale), `${locale}:${key}`).not.toMatch(jargon);
+      }
+    }
+  });
+
+  it("says in every error what does not work and what to do", () => {
+    const sentences = (text: string) => text.split(/[.?](?:\s|$)/).filter((s) => s.trim()).length;
+    for (const locale of ["de", "en"] as const) {
+      const errors = keysOf(dictionaries[locale]).filter((k) => /(^|\.)(error|\w+Error)\./.test(k));
+      expect(errors.length).toBeGreaterThan(20);
+      for (const key of errors) {
+        expect(sentences(t(key, undefined, locale)), `${locale}:${key}`).toBeGreaterThanOrEqual(2);
+      }
+    }
+  });
+
   it("maps language tags to supported locales", () => {
     expect(toLocale("de-AT")).toBe("de");
     expect(toLocale("en-GB")).toBe("en");
