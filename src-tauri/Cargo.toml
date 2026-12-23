@@ -1,6 +1,6 @@
 [package]
 name = "umzug"
-version = "0.1.0"
+version = "0.1.1"
 description = "Copy all your files one to one from one cloud storage provider to another."
 authors = ["Martin Gude"]
 license = "MIT"
