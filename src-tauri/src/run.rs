@@ -218,7 +218,8 @@ impl Runs {
         self.dir.join(id)
     }
 
-    fn file(&self, id: &str, name: &str) -> std::io::Result<PathBuf> {
+    /// A file of a run. Refuses IDs that are not Umzug's own.
+    pub fn file(&self, id: &str, name: &str) -> std::io::Result<PathBuf> {
         let ok = id.starts_with("run-") && id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-');
         if !ok {
             return Err(std::io::Error::new(std::io::ErrorKind::InvalidInput, "not a run"));
@@ -240,6 +241,183 @@ impl Runs {
     /// Writes a JSON file of a run atomically.
     pub fn write<T: Serialize>(&self, id: &str, name: &str, value: &T) -> std::io::Result<()> {
         write_atomic(&self.file(id, name)?, &serde_json::to_vec(value).expect("run file serialises"))
+    }
+
+    /// Removes a file of a run; a file that is not there is fine.
+    pub fn remove(&self, id: &str, name: &str) -> std::io::Result<()> {
+        match std::fs::remove_file(self.file(id, name)?) {
+            Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e),
+            _ => Ok(()),
+        }
+    }
+
+    /// Where a run stands (`state.json`); a run without one has only been
+    /// planned.
+    pub fn state(&self, id: &str) -> Option<State> {
+        self.read(id, STATE).ok()
+    }
+
+    /// Moves a run to `stage`, keeping what it has done so far.
+    pub fn set_stage(&self, id: &str, stage: Stage) -> std::io::Result<State> {
+        let now = now();
+        let mut state = self.state(id).unwrap_or(State { stage, started: now, updated: now, finished: None, copied_bytes: 0, copied_files: 0 });
+        if state.stage == Stage::Confirmed && stage != Stage::Confirmed {
+            state.started = now;
+        }
+        state.stage = stage;
+        state.updated = now;
+        state.finished = (stage == Stage::Done).then_some(now);
+        self.write(id, STATE, &state)?;
+        Ok(state)
+    }
+
+    /// Keeps how much of the copy is done, for the progress after a
+    /// restart.
+    pub fn set_copied(&self, id: &str, bytes: u64, files: u64) -> std::io::Result<()> {
+        let Some(mut state) = self.state(id) else { return Ok(()) };
+        state.copied_bytes = bytes;
+        state.copied_files = files;
+        state.updated = now();
+        self.write(id, STATE, &state)
+    }
+
+    /// Starts a confirmed run afresh: what an earlier attempt found no
+    /// longer applies.
+    pub fn confirm(&self, id: &str) -> std::io::Result<()> {
+        for name in [COPIED, VERIFIED, RESULTS, STATE] {
+            self.remove(id, name)?;
+        }
+        self.set_stage(id, Stage::Confirmed).map(|_| ())
+    }
+
+    /// The newest run, if it was stopped before it was done: by a pause, a
+    /// crash, a restart or the Mac going to sleep.
+    pub fn unfinished(&self) -> Option<(RunPlan, State)> {
+        let plan = self.latest()?;
+        let state = self.state(&plan.id)?;
+        matches!(state.stage, Stage::Copying | Stage::Verifying | Stage::Paused).then_some((plan, state))
+    }
+}
+
+/// Files of the run journal.
+pub const STATE: &str = "state.json";
+pub const COPIED: &str = "copied.json";
+pub const VERIFIED: &str = "verified.json";
+/// Checksums read so far, one JSON line each (see [`crate::verify`]).
+pub const RESULTS: &str = "results.jsonl";
+
+/// Where a run is, kept in `state.json`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Stage {
+    /// The person confirmed the preview; nothing copied yet.
+    Confirmed,
+    Copying,
+    Verifying,
+    Paused,
+    Done,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct State {
+    pub stage: Stage,
+    /// Seconds since 1970: first start, last change, end.
+    pub started: u64,
+    pub updated: u64,
+    pub finished: Option<u64>,
+    /// Bytes and files copied in earlier attempts, so the progress goes on
+    /// where it was.
+    pub copied_bytes: u64,
+    pub copied_files: u64,
+}
+
+fn now() -> u64 {
+    SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or_default()
+}
+
+/// How a run ended for now.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Ended {
+    /// Paused by the person; with the files that failed so far.
+    Paused(Vec<crate::copy::Failure>),
+    /// Copied and checked.
+    Done { failures: Vec<crate::copy::Failure>, verified: crate::verify::Verified },
+}
+
+/// Why a run stopped before its end.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum GoError {
+    Copy(crate::copy::CopyError),
+    Verify(crate::verify::VerifyError),
+    /// The journal could not be written.
+    Journal,
+}
+
+impl GoError {
+    /// rclone ended in the middle: start it again and go on.
+    pub fn interrupted(&self) -> bool {
+        matches!(self, GoError::Copy(crate::copy::CopyError::Interrupted) | GoError::Verify(crate::verify::VerifyError::Interrupted))
+    }
+}
+
+/// How often the copied amount is written to `state.json`.
+const STATE_EVERY: std::time::Duration = std::time::Duration::from_secs(1);
+
+/// Runs a confirmed run from where it stands: copies unless the copy is
+/// done (`copied.json`), then checks. Keeps `state.json` up to date, so a
+/// run stopped in any way can go on later.
+pub fn go(
+    rclone: &crate::rclone::Rclone,
+    accounts: &Accounts,
+    runs: &Runs,
+    id: &str,
+    stop: &std::sync::atomic::AtomicBool,
+    options: &crate::copy::Options,
+    report: &mut dyn FnMut(&crate::copy::Progress),
+) -> Result<Ended, GoError> {
+    use crate::copy::{self, Outcome, Phase};
+    let journal = |e: std::io::Error| {
+        eprintln!("run journal: {e}");
+        GoError::Journal
+    };
+    let copied: Outcome = match runs.read(id, COPIED) {
+        Ok(outcome) => outcome,
+        Err(_) => {
+            runs.set_stage(id, Stage::Copying).map_err(journal)?;
+            let mut last: Option<std::time::Instant> = None;
+            let outcome = copy::run(rclone, accounts, runs, id, stop, options, &mut |progress| {
+                let copying = matches!(progress.phase, Phase::Copying | Phase::Renaming | Phase::Waiting | Phase::Paused | Phase::Done);
+                let due = last.is_none_or(|at| at.elapsed() >= STATE_EVERY) || matches!(progress.phase, Phase::Paused | Phase::Done);
+                if copying && due {
+                    last = Some(std::time::Instant::now());
+                    if let Err(e) = runs.set_copied(id, progress.bytes, progress.files) {
+                        eprintln!("run journal: {e}");
+                    }
+                }
+                report(progress);
+            })
+            .map_err(GoError::Copy)?;
+            if outcome.paused {
+                runs.set_stage(id, Stage::Paused).map_err(journal)?;
+                return Ok(Ended::Paused(outcome.failures));
+            }
+            runs.write(id, COPIED, &outcome).map_err(journal)?;
+            outcome
+        }
+    };
+    runs.set_stage(id, Stage::Verifying).map_err(journal)?;
+    match crate::verify::run(rclone, accounts, runs, id, stop, report).map_err(GoError::Verify)? {
+        None => {
+            runs.set_stage(id, Stage::Paused).map_err(journal)?;
+            Ok(Ended::Paused(copied.failures))
+        }
+        Some(verified) => {
+            runs.write(id, VERIFIED, &verified).map_err(journal)?;
+            runs.remove(id, RESULTS).map_err(journal)?;
+            runs.set_stage(id, Stage::Done).map_err(journal)?;
+            Ok(Ended::Done { failures: copied.failures, verified })
+        }
     }
 }
 
@@ -378,5 +556,48 @@ mod tests {
         assert!(runs.plan("../../etc").is_err());
         assert!(runs.write("run-1/../x", "a.json", &1).is_err());
         assert!(matches!(runs.create(&f.accounts, side(&nc, ""), side(&nc, "x")), Err(RunError::Plan(PlanProblem::DestInsideSource))));
+    }
+
+    #[test]
+    fn keeps_where_a_run_stands_and_offers_an_unfinished_one() {
+        let f = fixture("state");
+        let nc = nextcloud(&f.accounts, "soeren");
+        let mac = f.accounts.add_folder(&f.dir.join("mac")).unwrap();
+        let runs = Runs::new(f.dir.join("data/runs"));
+        let plan = runs.create(&f.accounts, side(&mac.id, ""), side(&nc, "Mac")).unwrap();
+        assert_eq!(runs.state(&plan.id), None);
+        assert!(runs.unfinished().is_none(), "only planned");
+
+        runs.confirm(&plan.id).unwrap();
+        assert_eq!(runs.state(&plan.id).unwrap().stage, Stage::Confirmed);
+        assert!(runs.unfinished().is_none(), "not started");
+
+        runs.set_stage(&plan.id, Stage::Copying).unwrap();
+        runs.set_copied(&plan.id, 4000, 2).unwrap();
+        let (offered, state) = runs.unfinished().unwrap();
+        assert_eq!(offered.id, plan.id);
+        assert_eq!((state.stage, state.copied_bytes, state.copied_files, state.finished), (Stage::Copying, 4000, 2, None));
+        for stage in [Stage::Verifying, Stage::Paused] {
+            runs.set_stage(&plan.id, stage).unwrap();
+            assert!(runs.unfinished().is_some(), "{stage:?}");
+        }
+        assert_eq!(runs.state(&plan.id).unwrap().copied_bytes, 4000, "kept across stages");
+
+        runs.write(&plan.id, COPIED, &serde_json::json!({})).unwrap();
+        std::fs::write(runs.file(&plan.id, RESULTS).unwrap(), "{}\n").unwrap();
+        let done = runs.set_stage(&plan.id, Stage::Done).unwrap();
+        assert!(done.finished.is_some());
+        assert!(runs.unfinished().is_none(), "done");
+
+        // Confirming again starts afresh.
+        runs.confirm(&plan.id).unwrap();
+        assert_eq!(runs.state(&plan.id).unwrap().copied_bytes, 0);
+        assert!(!runs.file(&plan.id, COPIED).unwrap().exists());
+        assert!(!runs.file(&plan.id, RESULTS).unwrap().exists());
+
+        // Only the newest run is offered.
+        runs.set_stage(&plan.id, Stage::Paused).unwrap();
+        let newer = runs.create(&f.accounts, side(&mac.id, ""), side(&nc, "Mac 2")).unwrap();
+        assert!(runs.unfinished().is_none(), "{} is newer", newer.id);
     }
 }

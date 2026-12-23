@@ -132,8 +132,20 @@ struct AccountsState(Option<Arc<accounts::Accounts>>);
 const TOKEN_SYNC_INTERVAL: std::time::Duration = std::time::Duration::from_secs(10 * 60);
 
 impl RcloneState {
+    /// The running rclone. One that ended (crash) is started again first;
+    /// accounts are handed to it anew when needed.
     fn get(&self) -> Result<Arc<rclone::Rclone>, String> {
-        match &*self.0.lock().expect("rclone state lock") {
+        let mut status = self.0.lock().expect("rclone state lock");
+        if let RcloneStatus::Ready(rclone) = &*status
+            && !rclone.alive()
+        {
+            eprintln!("rclone ended; starting it again");
+            *status = match rclone.start_again() {
+                Ok(again) => RcloneStatus::Ready(Arc::new(again)),
+                Err(error) => RcloneStatus::Failed(error.to_string()),
+            };
+        }
+        match &*status {
             RcloneStatus::Ready(rclone) => Ok(Arc::clone(rclone)),
             RcloneStatus::Starting => Err("rclone is still starting".into()),
             RcloneStatus::Failed(error) => Err(error.clone()),
@@ -551,7 +563,31 @@ async fn preview_confirm(runs: State<'_, RunsState>, run: String, decisions: pre
             })
         };
         keep("decisions", runs.write(&run, "decisions.json", &decisions))?;
-        keep("job", runs.write(&run, "job.json", &job))
+        keep("job", runs.write(&run, "job.json", &job))?;
+        keep("state", runs.confirm(&run))
+    })
+    .await
+}
+
+/// A move that was stopped before its end, to offer going on.
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+struct UnfinishedView {
+    plan: run::RunPlan,
+    stage: run::Stage,
+    copied_bytes: u64,
+    total_bytes: u64,
+}
+
+/// The newest run, if it was paused or cut off (crash, restart, sleep).
+#[tauri::command]
+async fn run_unfinished(runs: State<'_, RunsState>) -> Result<Option<UnfinishedView>, String> {
+    let runs = runs_of(&runs)?;
+    blocking(move || {
+        Ok(runs.unfinished().map(|(plan, state)| {
+            let total_bytes = runs.read::<preview::Job>(&plan.id, "job.json").map(|j| j.bytes).unwrap_or_default();
+            UnfinishedView { plan, stage: state.stage, copied_bytes: state.copied_bytes.min(total_bytes), total_bytes }
+        }))
     })
     .await
 }
@@ -579,9 +615,14 @@ struct CopyEnd {
     error: Option<String>,
 }
 
-/// Starts (or goes on with) copying the confirmed run. Progress comes as
-/// `copy://progress`, the end as `copy://end`. Errors: `busy` when another
-/// run copies, `unavailable`.
+/// How often a run goes on by itself after rclone ended in the middle.
+const RESTARTS: u32 = 3;
+
+/// Starts (or goes on with) the confirmed run where it stands: copying, or
+/// checking when the copy is done. Progress comes as `copy://progress`,
+/// the end as `copy://end`. Errors: `busy` when another run copies,
+/// `unavailable`. If rclone ends in the middle, it is started again and the
+/// run goes on, up to [`RESTARTS`] times; then the end says `interrupted`.
 #[tauri::command]
 async fn copy_start(
     app: AppHandle,
@@ -606,38 +647,42 @@ async fn copy_start(
     }
     std::thread::spawn(move || {
         let options = copy::Options::default();
-        let result = copy::run(&rclone, &accounts, &runs, &run, &stop, &options, &mut |progress| {
-            if let Some(active) = app.state::<CopyState>().0.lock().expect("copy lock").as_mut() {
-                active.2 = Some(progress.clone());
-            }
-            let _ = app.emit(COPY_PROGRESS, progress);
-        });
-
         let mut progress = |progress: &copy::Progress| {
             if let Some(active) = app.state::<CopyState>().0.lock().expect("copy lock").as_mut() {
                 active.2 = Some(progress.clone());
             }
             let _ = app.emit(COPY_PROGRESS, progress);
         };
-        let end = match result {
-            Ok(outcome) if outcome.paused => CopyEnd { run, paused: true, failures: outcome.failures, verified: None, error: None },
-            Ok(outcome) => {
-                if let Err(e) = runs.write(&run, "copied.json", &outcome) {
-                    eprintln!("copied: {e}");
-                }
-                // Then each file is checked, at the level chosen in the preview.
-                match verify::run(&rclone, &accounts, &runs, &run, &stop, &mut progress) {
-                    Ok(None) => CopyEnd { run, paused: true, failures: outcome.failures, verified: None, error: None },
-                    Ok(Some(verified)) => {
-                        if let Err(e) = runs.write(&run, "verified.json", &verified) {
-                            eprintln!("verified: {e}");
-                        }
-                        CopyEnd { run, paused: false, failures: outcome.failures, verified: Some(verified.summary), error: None }
+        let mut rclone = rclone;
+        let mut restarts = 0;
+        let result = loop {
+            let result = run::go(&rclone, &accounts, &runs, &run, &stop, &options, &mut progress);
+            match result {
+                Err(error) if error.interrupted() && restarts < RESTARTS && !stop.load(std::sync::atomic::Ordering::Relaxed) => {
+                    restarts += 1;
+                    eprintln!("rclone ended in the middle of the run; going on ({restarts}/{RESTARTS})");
+                    std::thread::sleep(std::time::Duration::from_secs(2));
+                    match app.state::<RcloneState>().get() {
+                        Ok(again) => rclone = again,
+                        Err(_) => break result,
                     }
-                    Err(error) => CopyEnd { run, paused: false, failures: outcome.failures, verified: None, error: Some(format!("verify.{}", key(error))) },
                 }
+                other => break other,
             }
-            Err(error) => CopyEnd { run, paused: false, failures: Vec::new(), verified: None, error: Some(key(error)) },
+        };
+        let end = match result {
+            Ok(run::Ended::Paused(failures)) => CopyEnd { run, paused: true, failures, verified: None, error: None },
+            Ok(run::Ended::Done { failures, verified }) => CopyEnd { run, paused: false, failures, verified: Some(verified.summary), error: None },
+            Err(error) => {
+                let failures = runs.read::<copy::Outcome>(&run, run::COPIED).map(|o| o.failures).unwrap_or_default();
+                let error = match error {
+                    _ if error.interrupted() => "interrupted".to_owned(),
+                    run::GoError::Copy(e) => key(e),
+                    run::GoError::Verify(e) => format!("verify.{}", key(e)),
+                    run::GoError::Journal => "failed".to_owned(),
+                };
+                CopyEnd { run, paused: false, failures, verified: None, error: Some(error) }
+            }
         };
         if let Err(e) = accounts.sync_tokens(&rclone) {
             eprintln!("tokens: {e}");
@@ -845,6 +890,7 @@ pub fn run() {
             folders_list,
             run_create,
             run_latest,
+            run_unfinished,
             preview_build,
             preview_decide,
             preview_confirm,

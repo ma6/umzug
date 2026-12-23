@@ -79,6 +79,9 @@ pub enum CopyError {
     MissingJob,
     /// An account of the run is gone or cannot be handed to rclone.
     Account,
+    /// rclone ended in the middle (crash); the run goes on after it is
+    /// started again.
+    Interrupted,
     Failed,
 }
 
@@ -197,6 +200,8 @@ impl Drop for Overwrite<'_> {
 enum Ended {
     Ok,
     Paused,
+    /// rclone is gone.
+    Interrupted,
     /// Failed; the text is rclone's (redacted) error.
     Failed(String),
 }
@@ -208,6 +213,8 @@ struct Runner<'a> {
     group: String,
     progress: Progress,
     failures: BTreeMap<String, String>,
+    /// Bytes and files copied before this attempt (see `state.json`).
+    base: (u64, u64),
     last_bytes: u64,
     last_move: Instant,
 }
@@ -226,8 +233,11 @@ impl Runner<'_> {
                 self.last_bytes = bytes;
                 self.last_move = Instant::now();
             }
-            self.progress.bytes = bytes.min(self.progress.total_bytes.max(bytes));
-            self.progress.files = stats["transfers"].as_u64().unwrap_or_default();
+            // After a restart the bytes of the file that was cut off count
+            // twice, so the sum is held at the total.
+            self.progress.bytes = (self.base.0 + bytes).min(self.progress.total_bytes.max(bytes));
+            let files = self.base.1 + stats["transfers"].as_u64().unwrap_or_default();
+            self.progress.files = if self.progress.total_files > 0 { files.min(self.progress.total_files) } else { files };
             self.progress.speed = stats["speed"].as_f64().unwrap_or_default();
         }
         let left = self.progress.total_bytes.saturating_sub(self.progress.bytes);
@@ -242,6 +252,7 @@ impl Runner<'_> {
     fn follow(&mut self, path: &str, params: Value, report: &mut dyn FnMut(&Progress)) -> Ended {
         let job = match self.rclone.call_async(path, params) {
             Ok(job) => job,
+            Err(_) if !self.rclone.alive() => return Ended::Interrupted,
             Err(e) => return Ended::Failed(e.to_string()),
         };
         self.last_move = Instant::now();
@@ -254,6 +265,7 @@ impl Runner<'_> {
             }
             let status = match self.rclone.call("job/status", json!({ "jobid": job })) {
                 Ok(status) => status,
+                Err(_) if !self.rclone.alive() => return Ended::Interrupted,
                 Err(e) => return Ended::Failed(e.to_string()),
             };
             self.tick(report);
@@ -304,8 +316,23 @@ fn sleep_unless(stop: &AtomicBool, total: Duration) {
 }
 
 /// Copies run `id` as confirmed. Calls `report` about once per
-/// `options.tick`. Returns when done, or paused because `stop` was set.
+/// `options.tick`. Returns when done, or paused because `stop` was set;
+/// [`CopyError::Interrupted`] if rclone ended meanwhile, since what it
+/// said about the files may then be incomplete.
 pub fn run(
+    rclone: &Rclone,
+    accounts: &Accounts,
+    runs: &Runs,
+    id: &str,
+    stop: &AtomicBool,
+    options: &Options,
+    report: &mut dyn FnMut(&Progress),
+) -> Result<Outcome, CopyError> {
+    let result = copy(rclone, accounts, runs, id, stop, options, report);
+    if rclone.alive() { result } else { Err(CopyError::Interrupted) }
+}
+
+fn copy(
     rclone: &Rclone,
     accounts: &Accounts,
     runs: &Runs,
@@ -347,6 +374,9 @@ pub fn run(
     }
 
     rclone.take_errors();
+    // Numbers of an earlier attempt in this rclone would count twice.
+    let _ = rclone.call("core/stats-reset", json!({ "group": id }));
+    let base = runs.state(id).map(|s| (s.copied_bytes, s.copied_files)).unwrap_or_default();
     let mut runner = Runner {
         rclone,
         options,
@@ -354,9 +384,9 @@ pub fn run(
         group: id.to_owned(),
         progress: Progress {
             phase: Phase::Copying,
-            bytes: 0,
+            bytes: base.0.min(job.bytes),
             total_bytes: job.bytes,
-            files: 0,
+            files: base.1,
             total_files: job.files,
             speed: 0.0,
             eta: None,
@@ -365,6 +395,7 @@ pub fn run(
             retry_in: None,
         },
         failures: BTreeMap::new(),
+        base,
         last_bytes: 0,
         last_move: Instant::now(),
     };
@@ -387,6 +418,7 @@ pub fn run(
                 break;
             }
             Ended::Paused => return Ok(paused(&mut runner, report)),
+            Ended::Interrupted => return Err(CopyError::Interrupted),
             Ended::Failed(_) => {
                 if !runner.wait_for_connection(&roots, &mut attempt, report) {
                     break;
@@ -414,6 +446,7 @@ pub fn run(
             match runner.follow("operations/copyfile", params, report) {
                 Ended::Ok => break,
                 Ended::Paused => return Ok(paused(&mut runner, report)),
+                Ended::Interrupted => return Err(CopyError::Interrupted),
                 Ended::Failed(reason) => {
                     if runner.wait_for_connection(&roots, &mut attempt, report) && !stop.load(Ordering::Relaxed) {
                         continue;

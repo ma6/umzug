@@ -92,6 +92,8 @@ src/                     Oberfläche (SvelteKit, nur Client, kein SSR)
   lib/wizard.svelte.ts   Schritte des Umzugs (Seitenleiste: StepList)
   lib/choose.svelte.ts   Was wohin: Quelle, Ziel, Ordner durchsuchen (FolderPicker)
   lib/preview.svelte.ts  Vorschau: Umfang, Platz, Problemarten und die Wahl je Art
+  lib/copy.svelte.ts     Kopieren und Prüfen: Fortschritt, Pause, Ergebnis
+  lib/resume.svelte.ts   unterbrochenen Umzug beim Start anbieten (ResumeCard)
   lib/settings.svelte.ts Einstellungen (tauri-plugin-store, fensterübergreifend)
   lib/theme.ts           hell/dunkel nach dem System oder nach Wahl
   lib/platform.ts        Plattform-Erkennung und Verhaltensunterschiede
@@ -104,7 +106,7 @@ src-tauri/               Rust-Kern
   src/http.rs            HTTP-Client für eigene Aufrufe (Zertifikate von macOS)
   src/nextcloud.rs       Nextcloud finden, Login Flow v2, Konto und Regeln abfragen
   src/onedrive.rs        OneDrive: OAuth mit PKCE, Token, Graph nur lesend
-  src/run.rs             Lauf: Quelle und Ziel prüfen, Plan in runs/<id>/, Ordner auflisten
+  src/run.rs             Lauf: Plan prüfen, Journal in runs/<id>/ (state.json), Ordner auflisten, run::go (fortsetzen)
   src/preview.rs         Vorschau: beide Seiten lesen, Namensregeln, Umbenennen, Auftrag
   src/copy.rs            Kopieren: Auftrag ausführen, Fortschritt, Pause, Warten aufs Netz
   src/verify.rs          Prüfen: jede Datei mit der Quelle vergleichen (drei Stufen)
@@ -433,6 +435,57 @@ und `operations/copyfile`:
   `copy_pause`, `copy_status` (für ein neu geöffnetes Fenster). Am Ende
   liegen die Fehler in `runs/<id>/copied.json`, danach werden erneuerte
   Tokens in den Schlüsselbund geschrieben.
+- **Bandbreite:** `_config.BwLimit` wirkt bei rclone nicht je Aufruf; Tests
+  bremsen mit `core/bwlimit` (global für den Prozess). Für #18 zu beachten.
+
+## Fortsetzen
+
+Ein Lauf geht dort weiter, wo er stand, nach Pause, Absturz, Neustart oder
+Ruhezustand. `run::go` führt Kopieren und Prüfen aus und hält das Journal
+in `runs/<id>/` aktuell:
+
+| Datei | Inhalt |
+|---|---|
+| `plan.json` | Quelle und Ziel |
+| `preview.json`, `decisions.json`, `job.json` | Vorschau, Wahl, Auftrag |
+| `state.json` | `stage` (`confirmed`, `copying`, `verifying`, `paused`, `done`), Zeiten, bisher kopierte Bytes und Dateien |
+| `copied.json` | Ende des Kopierens mit den Fehlern je Datei |
+| `results.jsonl` | jede gelesene Prüfsumme sofort als eine Zeile (Seite, Pfad, Größe, Datum, Art) |
+| `verified.json` | Ergebnis der Prüfung |
+
+- `preview_confirm` beginnt den Lauf neu (`Runs::confirm`: `copied.json`,
+  `verified.json`, `results.jsonl` weg, `stage` `confirmed`).
+- `copy_start` ruft `run::go`: Fehlt `copied.json`, wird kopiert
+  (`IgnoreExisting` überspringt Fertiges), sonst gleich geprüft.
+  `state.json` hält höchstens jede Sekunde die kopierten Bytes; damit
+  rechnet die Anzeige nach einem Neustart weiter (`core/stats-reset` zu
+  Beginn, damit nichts doppelt zählt; die angebrochene Datei zählt
+  ungefähr, gedeckelt auf 100 %).
+- Die Prüfung nimmt Prüfsummen aus `results.jsonl` (`verify::Checkpoint`,
+  Schlüssel Seite + Pfad in NFC + Größe + Datum + Art) und liest nur den
+  Rest. Eine angebrochene letzte Zeile wird übergangen. Am Ende wird die
+  Datei gelöscht.
+- **rclone stürzt ab:** `Rclone::alive` merkt es; ein Lauf endet dann mit
+  `CopyError`/`VerifyError::Interrupted`, auch wenn rclone erst im Lauf
+  wegfiel (dann wäre die Fehlerliste unvollständig). `RcloneState::get`
+  startet rclone neu (`Rclone::start_again`: dieselben Dateien, derselbe
+  Redactor; der tote Prozess entfernt den neuen Socket nicht mehr).
+  `Accounts::ensure_active` gibt die Konten dem neuen Prozess (Merker je
+  PID). Der Kopier-Thread macht bis zu 3-mal von selbst weiter, danach
+  meldet `copy://end` den Fehler `interrupted`.
+- **Beim Start** fragt die Oberfläche `run_unfinished`: der neueste Lauf
+  in `copying`, `verifying` oder `paused`, mit Plan und bisher kopierten
+  Bytes. `ResumeCard` bietet „Weitermachen“ (öffnet Schritt 4, der den
+  Lauf startet) oder „Später“ (bis zum nächsten Start).
+- **Ruhezustand:** kein eigener Code. `caffeinate` verhindert das
+  Einschlafen bei Untätigkeit; klappt der Deckel zu, scheitern die
+  Übertragungen, und das Warten aufs Netz greift.
+- **Reste:** Ein Ordner auf dem Mac als Ziel bekommt zuerst
+  `name.<crc>.partial`; der Name ist stabil, beim Fortsetzen wird dieselbe
+  Datei fertig geschrieben und umbenannt. Umzug löscht keine Reste.
+- Test: `tests/resume.rs` (rclone per `kill -9` mitten im Kopieren beenden,
+  App neu aufbauen, fortsetzen: nichts doppelt, kein `.partial`, Quelle
+  unverändert; Prüfung pausieren und nur den Rest lesen).
 
 ## Prüfen
 
@@ -460,8 +513,8 @@ Stufe steht in `decisions.json` (`verify`, Standard `thorough`).
   `runs/<id>/verified.json`, die Zahlen kommen mit `copy://end`
   (`verified`).
 - **Pause** während der Prüfung: `copy://end` mit `paused`;
-  „Weitermachen“ kopiert (nichts Neues) und prüft noch einmal ganz. Ab #13
-  nur, was noch nicht geprüft ist.
+  „Weitermachen“ prüft weiter und liest nur, was noch fehlt (siehe
+  Fortsetzen).
 
 ## Zugangsdaten
 

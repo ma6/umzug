@@ -268,6 +268,17 @@ download=true`, damit umbenannte Dateien ihr Gegenstück finden.
   - `Retries` 3 statt 5: Jede Wiederholung prüft den ganzen Lauf noch einmal
     und wartet `RetriesInterval`; bei einer Datei, die nie passt (413),
     kostet das nur Zeit.
+- Umgesetzt in #13 (`run::go`, `verify::Checkpoint`), Befunde:
+  - `results.jsonl` hält nur gelesene Prüfsummen (Seite, Pfad, Größe, Datum,
+    Art), nicht jede Datei: Was kopiert ist, weiß rclone selbst
+    (`IgnoreExisting`), und Listen kommen schnell.
+  - `state.json` schreibt die kopierten Bytes jede Sekunde statt alle 5 s:
+    Die Datei ist klein, und nach einem Absturz stimmt die Anzeige besser.
+  - Nach `kill -9` von rclone entfernte der tote Prozess beim Aufräumen den
+    Socket des neuen; `Daemon::stop` räumt deshalb nur beim ersten Aufruf
+    auf.
+  - `_config.BwLimit` wirkt nicht je Aufruf, nur `core/bwlimit` (global).
+    Wichtig für #18.
 
 ### Bericht
 

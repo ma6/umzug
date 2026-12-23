@@ -216,3 +216,26 @@ fn a_login_waits_for_the_browser_and_can_be_cancelled() {
     let late = login::run(&rclone, &umzug_lib::onedrive::login_spec("en"), &never, Duration::from_millis(600), &mut |_| {});
     assert_eq!(late.err(), Some(LoginError::Expired));
 }
+
+#[test]
+fn starts_again_after_rclone_was_killed() {
+    let tmp = TempDir::new("again");
+    let old = Rclone::start(&sidecar(), &tmp.0).unwrap();
+    old.redactor().add("geheim-wert-123");
+    let pid = old.pid().unwrap();
+    assert!(Command::new("/bin/kill").args(["-9", &pid.to_string()]).status().unwrap().success());
+    let deadline = std::time::Instant::now() + Duration::from_secs(5);
+    while old.alive() && std::time::Instant::now() < deadline {
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    assert!(!old.alive());
+    assert!(old.call("core/version", json!({})).is_err());
+
+    let again = old.start_again().unwrap();
+    assert!(again.alive());
+    assert_ne!(again.pid(), Some(pid));
+    // The old one going away must not take the new one's socket with it.
+    drop(old);
+    assert!(again.call("core/version", json!({})).is_ok());
+    assert_eq!(again.redactor().apply("x geheim-wert-123 y"), "x *** y", "the redactor is kept");
+}

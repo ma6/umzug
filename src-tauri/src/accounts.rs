@@ -161,6 +161,8 @@ pub struct Accounts {
     list: Mutex<Vec<Account>>,
     /// Accounts handed to the running rclone.
     active: Mutex<BTreeSet<String>>,
+    /// The rclone process `active` belongs to: a new one has no accounts.
+    active_in: Mutex<Option<u32>>,
 }
 
 impl Accounts {
@@ -171,7 +173,7 @@ impl Accounts {
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => Vec::new(),
             Err(e) => return Err(AccountError::Io(e)),
         };
-        Ok(Accounts { file, store, list: Mutex::new(list), active: Mutex::new(BTreeSet::new()) })
+        Ok(Accounts { file, store, list: Mutex::new(list), active: Mutex::new(BTreeSet::new()), active_in: Mutex::new(None) })
     }
 
     pub fn list(&self) -> Vec<Account> {
@@ -391,7 +393,16 @@ impl Accounts {
     }
 
     /// Hands an account to rclone unless it has it already.
+    /// After rclone was started again (a crash), all accounts are handed
+    /// over anew.
     pub fn ensure_active(&self, rclone: &Rclone, id: &str) -> Result<(), AccountError> {
+        {
+            let mut active_in = self.active_in.lock().expect("active lock");
+            if *active_in != rclone.pid() {
+                self.active.lock().expect("active lock").clear();
+                *active_in = rclone.pid();
+            }
+        }
         if self.active.lock().expect("active lock").contains(id) {
             return Ok(());
         }

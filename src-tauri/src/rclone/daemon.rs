@@ -167,6 +167,11 @@ impl Daemon {
         }
     }
 
+    /// Whether rclone still runs (it may have crashed or been killed).
+    pub fn alive(&mut self) -> bool {
+        self.child.as_mut().is_some_and(|c| c.try_wait().ok().flatten().is_none())
+    }
+
     /// The process ID of rclone, while it runs.
     pub fn pid(&self) -> Option<u32> {
         self.child.as_ref().map(Child::id)
@@ -184,9 +189,12 @@ impl Daemon {
     }
 
     /// Asks rclone to quit via `quit`, waits briefly, then ends it; removes
-    /// socket and pidfile. Safe to call more than once.
+    /// socket and pidfile. Safe to call more than once: only the first call
+    /// removes the files, which an rclone started again in their place
+    /// uses.
     pub fn stop(&mut self, quit: impl FnOnce(&Path)) {
-        if let Some(mut child) = self.child.take() {
+        let Some(mut child) = self.child.take() else { return };
+        {
             if child.try_wait().ok().flatten().is_none() {
                 quit(&self.socket);
                 let deadline = Instant::now() + QUIT_TIMEOUT;

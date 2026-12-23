@@ -45,18 +45,38 @@ pub struct Rclone {
     socket: PathBuf,
     roles: RwLock<Roles>,
     redactor: Arc<Redactor>,
+    binary: PathBuf,
+    base: PathBuf,
 }
 
 impl Rclone {
     /// Starts `binary` (the sidecar next to the app's executable) with its
     /// files under `base` (the app data folder) and waits until it answers.
     pub fn start(binary: &Path, base: &Path) -> Result<Rclone, StartError> {
-        let redactor = Arc::new(Redactor::default());
+        Rclone::start_with(binary, base, Arc::new(Redactor::default()))
+    }
+
+    fn start_with(binary: &Path, base: &Path, redactor: Arc<Redactor>) -> Result<Rclone, StartError> {
         let daemon = daemon::Daemon::start(binary, base, Arc::clone(&redactor), |socket| {
             client::post(socket, "core/version", &json!({})).is_ok()
         })?;
         let socket = daemon.socket.clone();
-        Ok(Rclone { daemon: Mutex::new(daemon), socket, roles: RwLock::new(Roles::default()), redactor })
+        Ok(Rclone {
+            daemon: Mutex::new(daemon),
+            socket,
+            roles: RwLock::new(Roles::default()),
+            redactor,
+            binary: binary.to_path_buf(),
+            base: base.to_path_buf(),
+        })
+    }
+
+    /// A new rclone in place of this one after it ended (crash): same
+    /// files, same redactor, no accounts and no roles yet. Ends this one
+    /// first.
+    pub fn start_again(&self) -> Result<Rclone, StartError> {
+        self.stop();
+        Rclone::start_with(&self.binary, &self.base, Arc::clone(&self.redactor))
     }
 
     /// The sidecar's path for the running app: next to its executable
@@ -139,6 +159,11 @@ impl Rclone {
     /// redacted. A run reads them to know which files failed and why.
     pub fn take_errors(&self) -> Vec<String> {
         self.daemon.lock().expect("daemon lock").take_errors()
+    }
+
+    /// Whether rclone still runs. After a crash the app starts a new one.
+    pub fn alive(&self) -> bool {
+        self.daemon.lock().expect("daemon lock").alive()
     }
 
     /// rclone's process ID while it runs.

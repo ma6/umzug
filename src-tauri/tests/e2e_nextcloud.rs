@@ -478,12 +478,13 @@ fn copies_with_progress_pauses_and_goes_on_without_copying_twice() {
     assert_eq!(last.unwrap().phase, Phase::Done);
 
     // Each file completed once: what arrived before the pause was skipped.
-    let all = completed(&run.rclone, &run.id);
-    let mut unique = all.clone();
-    unique.sort();
-    unique.dedup();
-    assert_eq!(all.len(), unique.len(), "copied twice: {all:?}");
-    assert!(before_pause.iter().all(|name| all.iter().filter(|n| *n == name).count() == 1));
+    // (Going on starts the numbers afresh: core/stats-reset.)
+    let after_pause = completed(&run.rclone, &run.id);
+    let mut all = [before_pause.clone(), after_pause.clone()].concat();
+    let count = all.len();
+    all.sort();
+    all.dedup();
+    assert_eq!(all.len(), count, "copied twice: {before_pause:?} then {after_pause:?}");
     let (files, _) = listing(&run.rclone, &run.dst_fs);
     assert_eq!(files.len(), 9, "{:?}", files.keys().collect::<Vec<_>>());
     assert!(files.contains_key("Doppel\u{FF1A} punkt.txt"), "renamed as the preview showed");

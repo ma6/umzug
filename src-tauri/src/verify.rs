@@ -10,6 +10,9 @@
 //!
 //! Files the person chose to skip, and files the copy could not copy, are
 //! named as such and not checked.
+//!
+//! Each checksum read is added to `runs/<id>/results.jsonl` at once, so a
+//! check that was stopped (pause, crash, restart) reads only what is left.
 
 use crate::accounts::{Accounts, Kind};
 use crate::copy::{Failure, Outcome, Phase, Progress};
@@ -97,6 +100,9 @@ pub enum VerifyError {
     Account,
     /// A side could not be read.
     Unreachable,
+    /// rclone ended in the middle (crash); the check goes on after it is
+    /// started again.
+    Interrupted,
     Failed,
 }
 
@@ -167,6 +173,10 @@ pub struct Pending {
     pub source: String,
     pub dest: String,
     pub size: u64,
+    /// Dates of both sides, so a checksum kept from an earlier attempt is
+    /// used only for the same file.
+    pub source_mtime: i64,
+    pub dest_mtime: i64,
 }
 
 /// Compares the listings. Returns every source file with its verdict so
@@ -219,7 +229,14 @@ pub fn compare(source: &[Entry], dest: &[Entry], job: &Job, failures: &[Failure]
                         item.verdict = Verdict::Differs;
                     }
                 }
-                _ => pending.push(Pending { index: checked.len(), source: path.clone(), dest: item.dest.clone(), size: entry.file.size }),
+                _ => pending.push(Pending {
+                    index: checked.len(),
+                    source: path.clone(),
+                    dest: item.dest.clone(),
+                    size: entry.file.size,
+                    source_mtime: entry.file.mtime,
+                    dest_mtime: there.file.mtime,
+                }),
             }
         }
         checked.push(item);
@@ -286,22 +303,150 @@ fn list(rclone: &Rclone, fs: &str, kind: Option<&str>) -> Result<Vec<Entry>, RcE
     Ok(entries)
 }
 
+/// Which side of a run a checksum was read from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Which {
+    Source,
+    Dest,
+}
+
+/// One checksum read, as a line of `results.jsonl`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Read {
+    pub side: Which,
+    pub path: String,
+    pub size: u64,
+    pub mtime: i64,
+    pub kind: String,
+    pub hash: String,
+}
+
+type ReadKey = (Which, String, u64, i64, String);
+
+/// The checksums read so far. Each one is written as soon as it is read;
+/// a line cut off by a crash is ignored.
+#[derive(Debug, Default)]
+pub struct Checkpoint {
+    file: Option<std::path::PathBuf>,
+    known: HashMap<ReadKey, String>,
+}
+
+impl Checkpoint {
+    /// Reads the file; a missing file is an empty checkpoint.
+    pub fn load(file: std::path::PathBuf) -> Checkpoint {
+        let mut known = HashMap::new();
+        if let Ok(text) = std::fs::read_to_string(&file) {
+            for read in text.lines().filter_map(|line| serde_json::from_str::<Read>(line).ok()) {
+                known.insert((read.side, nfc(&read.path), read.size, read.mtime, read.kind), read.hash);
+            }
+        }
+        Checkpoint { file: Some(file), known }
+    }
+
+    pub fn get(&self, side: Which, path: &str, size: u64, mtime: i64, kind: &str) -> Option<&String> {
+        self.known.get(&(side, nfc(path), size, mtime, kind.to_owned()))
+    }
+
+    /// Keeps checksums just read, in memory and in the file.
+    pub fn add(&mut self, reads: Vec<Read>) {
+        if reads.is_empty() {
+            return;
+        }
+        if let Some(file) = &self.file {
+            use std::io::Write;
+            let mut text = String::new();
+            for read in &reads {
+                text.push_str(&serde_json::to_string(read).expect("read serialises"));
+                text.push('\n');
+            }
+            // A line cut off before (crash) must not swallow the next one.
+            let fresh_line = std::fs::read(file).map(|b| b.last().is_none_or(|c| *c == b'\n')).unwrap_or(true);
+            let written = std::fs::OpenOptions::new().create(true).append(true).open(file).and_then(|mut f| {
+                if !fresh_line {
+                    f.write_all(b"\n")?;
+                }
+                f.write_all(text.as_bytes())
+            });
+            if let Err(e) = written {
+                eprintln!("results: {e}");
+            }
+        }
+        for read in reads {
+            self.known.insert((read.side, nfc(&read.path), read.size, read.mtime, read.kind), read.hash);
+        }
+    }
+}
+
+/// A checksum just read: path (NFC) and checksum.
+type Found = (String, String);
+
+/// A file to read: path, size, date.
+type ToRead<'a> = (&'a str, u64, i64);
+
 /// Names per hashsum call: rclone matches each file against every rule.
 const CHUNK: usize = 400;
 
 /// Reads the given files of one side and computes their checksums, folder
 /// by folder. Returns path → checksum; stops early when `stop` is set.
+struct Reader<'a> {
+    rclone: &'a Rclone,
+    accounts: &'a Accounts,
+    stop: &'a AtomicBool,
+    kind: &'a str,
+    checkpoint: Checkpoint,
+}
+
+impl Reader<'_> {
+    /// Reads the files of one side not yet in the checkpoint and returns
+    /// path → checksum for all of them.
+    fn hashes(&mut self, which: Which, side: &crate::run::Side, paths: &[ToRead], done: &mut dyn FnMut(u64, u64)) -> Result<HashMap<String, String>, VerifyError> {
+        let mut hashes = HashMap::new();
+        let mut need = Vec::new();
+        for (path, size, mtime) in paths {
+            match self.checkpoint.get(which, path, *size, *mtime, self.kind) {
+                Some(hash) => {
+                    hashes.insert(nfc(path), hash.clone());
+                }
+                None => need.push((*path, *size, *mtime)),
+            }
+        }
+        let dates: HashMap<String, (u64, i64)> = need.iter().map(|(path, size, mtime)| (nfc(path), (*size, *mtime))).collect();
+        let read = read_hashes(self.rclone, self.accounts, side, self.kind, &need, self.stop, &mut |found: &[Found], files, bytes| {
+            let reads = found
+                .iter()
+                .filter_map(|(path, hash)| {
+                    let (size, mtime) = dates.get(path)?;
+                    Some(Read { side: which, path: path.clone(), size: *size, mtime: *mtime, kind: self.kind.to_owned(), hash: hash.clone() })
+                })
+                .collect();
+            self.checkpoint.add(reads);
+            done(files, bytes);
+        })?;
+        hashes.extend(read);
+        Ok(hashes)
+    }
+
+    /// How many files and bytes are still to read.
+    fn left(&self, which: Which, paths: &[ToRead]) -> (u64, u64) {
+        paths
+            .iter()
+            .filter(|(path, size, mtime)| self.checkpoint.get(which, path, *size, *mtime, self.kind).is_none())
+            .fold((0, 0), |(files, bytes), (_, size, _)| (files + 1, bytes + size))
+    }
+}
+
 fn read_hashes(
     rclone: &Rclone,
     accounts: &Accounts,
     side: &crate::run::Side,
     kind: &str,
-    paths: &[(&str, u64)],
+    paths: &[ToRead],
     stop: &AtomicBool,
-    done: &mut dyn FnMut(u64, u64),
+    done: &mut dyn FnMut(&[Found], u64, u64),
 ) -> Result<HashMap<String, String>, VerifyError> {
     let mut by_dir: BTreeMap<&str, Vec<(&str, u64)>> = BTreeMap::new();
-    for (path, size) in paths {
+    for (path, size, _) in paths {
         let (dir, name) = path.rsplit_once('/').unwrap_or(("", path));
         by_dir.entry(dir).or_default().push((name, *size));
     }
@@ -321,15 +466,17 @@ fn read_hashes(
                 crate::run::Reach::Unreachable => VerifyError::Unreachable,
                 _ => VerifyError::Failed,
             })?;
+            let mut found = Vec::new();
             for line in status["output"]["hashsum"].as_array().into_iter().flatten().filter_map(Value::as_str) {
                 if let Some((hash, name)) = line.split_once("  ") {
                     let path = if dir.is_empty() { name.to_owned() } else { format!("{dir}/{name}") };
                     if !hash.is_empty() && !hash.starts_with("ERROR") {
-                        hashes.insert(nfc(&path), hash.to_owned());
+                        found.push((nfc(&path), hash.to_owned()));
                     }
                 }
             }
-            done(chunk.len() as u64, chunk.iter().map(|(_, size)| size).sum());
+            done(&found, chunk.len() as u64, chunk.iter().map(|(_, size)| size).sum());
+            hashes.extend(found);
         }
     }
     Ok(hashes)
@@ -347,8 +494,20 @@ fn hash_kinds(rclone: &Rclone, fs: &str) -> Vec<String> {
 }
 
 /// Checks run `id` at the level chosen in the preview. Returns `None` when
-/// paused by `stop`.
+/// paused by `stop`, [`VerifyError::Interrupted`] if rclone ended meanwhile.
 pub fn run(
+    rclone: &Rclone,
+    accounts: &Accounts,
+    runs: &Runs,
+    id: &str,
+    stop: &AtomicBool,
+    report: &mut dyn FnMut(&Progress),
+) -> Result<Option<Verified>, VerifyError> {
+    let result = check(rclone, accounts, runs, id, stop, report);
+    if rclone.alive() { result } else { Err(VerifyError::Interrupted) }
+}
+
+fn check(
     rclone: &Rclone,
     accounts: &Accounts,
     runs: &Runs,
@@ -396,10 +555,22 @@ pub fn run(
         // Read only what a side does not know.
         let src_known: HashMap<String, String> = source_list.iter().filter_map(|e| Some((nfc(&e.file.path), e.hash.clone()?))).collect();
         let dst_known: HashMap<String, String> = dest_list.iter().filter_map(|e| Some((nfc(&e.file.path), e.hash.clone()?))).collect();
-        let src_need: Vec<(&str, u64)> = pending.iter().filter(|p| hp.read_source || !src_known.contains_key(&nfc(&p.source))).map(|p| (p.source.as_str(), p.size)).collect();
-        let dst_need: Vec<(&str, u64)> = pending.iter().filter(|p| hp.read_dest || !dst_known.contains_key(&nfc(&p.dest))).map(|p| (p.dest.as_str(), p.size)).collect();
-        progress.total_files = (src_need.len() + dst_need.len()) as u64;
-        progress.total_bytes = src_need.iter().chain(&dst_need).map(|(_, s)| s).sum();
+        let src_need: Vec<ToRead> = pending
+            .iter()
+            .filter(|p| hp.read_source || !src_known.contains_key(&nfc(&p.source)))
+            .map(|p| (p.source.as_str(), p.size, p.source_mtime))
+            .collect();
+        let dst_need: Vec<ToRead> = pending
+            .iter()
+            .filter(|p| hp.read_dest || !dst_known.contains_key(&nfc(&p.dest)))
+            .map(|p| (p.dest.as_str(), p.size, p.dest_mtime))
+            .collect();
+        let checkpoint = runs.file(id, crate::run::RESULTS).map(Checkpoint::load).unwrap_or_default();
+        let mut reader = Reader { rclone, accounts, stop, kind: &hp.kind, checkpoint };
+        let (src_files, src_bytes) = reader.left(Which::Source, &src_need);
+        let (dst_files, dst_bytes) = reader.left(Which::Dest, &dst_need);
+        progress.total_files = src_files + dst_files;
+        progress.total_bytes = src_bytes + dst_bytes;
         report(&progress);
         let mut tell = |files: u64, bytes: u64| {
             progress.files += files;
@@ -407,9 +578,9 @@ pub fn run(
             report(&progress);
         };
         let mut src_hashes = if hp.read_source { HashMap::new() } else { src_known };
-        src_hashes.extend(read_hashes(rclone, accounts, &plan.source, &hp.kind, &src_need, stop, &mut tell)?);
+        src_hashes.extend(reader.hashes(Which::Source, &plan.source, &src_need, &mut tell)?);
         let mut dst_hashes = if hp.read_dest { HashMap::new() } else { dst_known };
-        dst_hashes.extend(read_hashes(rclone, accounts, &plan.dest, &hp.kind, &dst_need, stop, &mut tell)?);
+        dst_hashes.extend(reader.hashes(Which::Dest, &plan.dest, &dst_need, &mut tell)?);
         if stop.load(Ordering::Relaxed) {
             return Ok(None);
         }
@@ -494,6 +665,30 @@ mod tests {
         assert_eq!(verdict("spaet.txt"), Verdict::Differs, "quick checks the date");
         assert_eq!(verdict("Mu\u{308}ller.txt"), Verdict::Same, "names compare in NFC");
         assert!(pending.is_empty());
+    }
+
+    #[test]
+    fn keeps_checksums_read_and_ignores_a_line_cut_off() {
+        let dir = std::env::temp_dir().join(format!("umzug-checkpoint-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("results.jsonl");
+        let read = |path: &str, hash: &str| Read { side: Which::Dest, path: path.into(), size: 3, mtime: 100, kind: "sha1".into(), hash: hash.into() };
+        let mut checkpoint = Checkpoint::load(file.clone());
+        checkpoint.add(vec![read("a", "aa"), read("Mu\u{308}ller", "bb")]);
+        // A crash in the middle of a line.
+        std::fs::OpenOptions::new().append(true).open(&file).and_then(|mut f| std::io::Write::write_all(&mut f, b"{\"side\":\"dest\",\"pa")).unwrap();
+        let mut again = Checkpoint::load(file.clone());
+        assert_eq!(again.get(Which::Dest, "a", 3, 100, "sha1").map(String::as_str), Some("aa"));
+        assert_eq!(again.get(Which::Dest, "Müller", 3, 100, "sha1").map(String::as_str), Some("bb"), "names compare in NFC");
+        assert_eq!(again.get(Which::Source, "a", 3, 100, "sha1"), None, "the other side");
+        assert_eq!(again.get(Which::Dest, "a", 3, 101, "sha1"), None, "a changed file is read again");
+        assert_eq!(again.get(Which::Dest, "a", 3, 100, "md5"), None);
+        again.add(vec![read("c", "cc")]);
+        let last = Checkpoint::load(file);
+        assert_eq!(last.get(Which::Dest, "c", 3, 100, "sha1").map(String::as_str), Some("cc"), "written after the broken line");
+        assert_eq!(last.known.len(), 3);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
