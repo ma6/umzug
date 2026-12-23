@@ -148,7 +148,7 @@ struct Texts {
     csv_note: &'static str,
     no_secrets: &'static str,
     // Reasons and what to do.
-    groups: [(&'static str, &'static str); 8],
+    groups: [(&'static str, &'static str); 10],
     too_large: &'static str,
     full: &'static str,
     locked: &'static str,
@@ -192,6 +192,8 @@ fn texts(lang: Lang) -> Texts {
                 ("Das ist dein persönlicher Tresor in OneDrive. Umzug kann ihn nicht lesen.", "Öffne den Tresor auf onedrive.com, lade die Dateien darin herunter und lege sie selbst in dein Ziel."),
                 ("Diesen Ordner hat jemand mit dir geteilt, aber OneDrive gibt ihn an Umzug nicht heraus.", "Öffne den Ordner auf onedrive.com, lade die Dateien herunter und lege sie selbst in dein Ziel."),
                 ("Diesen Ordner konnte Umzug nicht lesen.", "Prüfe, ob du den Ordner in der Quelle öffnen kannst, und starte den Umzug dann noch einmal."),
+                ("Das ist ein OneNote-Notizbuch. OneDrive gibt es nicht als Datei heraus.", "Öffne das Notizbuch in OneNote und exportiere es, oder lass es in OneDrive."),
+                ("Diesen Ordner hat jemand mit dir geteilt. Du hast in der Vorschau gewählt, ihn wegzulassen.", "Willst du ihn doch kopieren, starte den Umzug noch einmal und wähle „Mitkopieren“."),
             ],
             too_large: "Die Datei ist größer, als dein Anbieter erlaubt. Teile sie auf oder lege sie anders ab.",
             full: "Das Ziel ist voll. Schaffe Platz und starte den Umzug dann noch einmal.",
@@ -233,6 +235,8 @@ fn texts(lang: Lang) -> Texts {
                 ("This is your Personal Vault in OneDrive. Umzug cannot read it.", "Open the vault on onedrive.com, download the files in it and put them into your destination yourself."),
                 ("Someone shared this folder with you, but OneDrive does not hand it out to Umzug.", "Open the folder on onedrive.com, download the files and put them into your destination yourself."),
                 ("Umzug could not read this folder.", "Check that you can open the folder in the source, then start the move again."),
+                ("This is a OneNote notebook. OneDrive does not hand it out as a file.", "Open the notebook in OneNote and export it, or leave it in OneDrive."),
+                ("Someone shared this folder with you. You chose to leave it out in the preview.", "To copy it after all, start the move again and choose “Copy as well”."),
             ],
             too_large: "The file is larger than your provider allows. Split it or store it another way.",
             full: "The destination is full. Make space, then start the move again.",
@@ -257,6 +261,8 @@ fn group_index(group: Group) -> usize {
         Group::Vault => 5,
         Group::SharedUnreadable => 6,
         Group::Unreadable => 7,
+        Group::OneNote => 8,
+        Group::Shortcut => 9,
     }
 }
 
@@ -734,6 +740,7 @@ mod tests {
             groups: Vec::new(),
             affected: Vec::new(),
             done: vec!["alt".into()],
+            onedrive: false,
         };
         runs.write(&plan.id, "preview.json", &preview).unwrap();
         runs.confirm(&plan.id).unwrap();

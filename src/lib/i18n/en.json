@@ -298,6 +298,18 @@
         "title": "{count} folders Umzug cannot read",
         "title_one": "1 folder Umzug cannot read",
         "text": "Umzug does not copy these folders. Check that you can open them in the source, then look again."
+      },
+      "oneNote": {
+        "title": "{count} OneNote notebooks",
+        "title_one": "1 OneNote notebook",
+        "text": "OneDrive does not hand out OneNote notebooks as files, so Umzug does not copy them. Open them in OneNote and export them, or leave them in OneDrive."
+      },
+      "shortcut": {
+        "title": "{count} folders someone shared with you",
+        "title_one": "1 folder someone shared with you",
+        "text": "Someone shared these folders with you, and you added them to your files. They belong to the other person.",
+        "copy": "Copy as well",
+        "skip": "Leave out"
       }
     },
     "error": {
@@ -326,6 +338,10 @@
       "thorough": "Thorough: size and checksum. Takes longer when the destination has to be read for it",
       "quick": "Quick: size and date. Good when you start a move again",
       "bytes": "Byte for byte: reads both sides in full. Takes longest"
+    },
+    "onedrive": {
+      "title": "What Umzug does not copy from OneDrive",
+      "shared": "Umzug does not copy what others only shared with you. Add it to “My files” on onedrive.com if it should come along, then look again."
     }
   },
   "copy": {

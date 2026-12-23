@@ -472,6 +472,8 @@ struct PreviewView {
     new_bytes: u64,
     free: Option<u64>,
     groups: Vec<preview::GroupSummary>,
+    /// The source is a OneDrive: say what OneDrive keeps back.
+    onedrive: bool,
 }
 
 /// How many items of a group the interface lists; the rest is counted.
@@ -518,6 +520,7 @@ async fn preview_build(
             new_bytes: preview.new_bytes,
             free: preview.free,
             groups,
+            onedrive: preview.onedrive,
         })
     })
     .await

@@ -329,6 +329,20 @@ has to be downloaded during the move, which is slow and may fail.
 
 ## Good to know
 
+**What does not come along from OneDrive?** Umzug names everything it
+leaves out in the preview and the report, with what to do:
+
+- **OneNote notebooks:** OneDrive does not hand them out as files. Export
+  them in OneNote, or leave them in OneDrive.
+- **Your Personal Vault:** it is locked, Umzug cannot read it. Download
+  the files in it on onedrive.com and put them into your destination
+  yourself.
+- **Folders someone shared with you** and that you added to “My files”:
+  Umzug copies them unless you choose **Leave out** in the preview. A few
+  of them OneDrive does not hand out; Umzug names those.
+- **What others only shared with you** (“Shared”) is not copied. Add it to
+  “My files” on onedrive.com first if it should come along.
+
 **Which languages?** Umzug is in English and German. It follows your
 system language and light or dark mode, unless you choose otherwise under
 **Settings → Appearance**.

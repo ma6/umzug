@@ -189,6 +189,19 @@ pub struct Listing {
     /// vault, a shared folder OneDrive cannot hand out, a folder without
     /// access. Their content is unknown; the copy leaves them out.
     pub unreadable: Vec<(String, Group)>,
+    /// OneNote notebooks (OneDrive): shown as files, but they cannot be
+    /// read, so they are not in `files`.
+    pub notebooks: Vec<File>,
+    /// Folders at the top that someone shared and the person added to
+    /// "My files" (OneDrive): their entries name another drive.
+    pub shortcuts: Vec<String>,
+}
+
+/// For a OneDrive source: the drive's own ID, to tell shared folders from
+/// the person's own.
+#[derive(Debug, Clone, Copy)]
+pub struct OneDrive<'a> {
+    pub drive_id: &'a str,
 }
 
 /// Lists `fs` in jobs, so a large drive does not run into the call's time
@@ -197,16 +210,21 @@ pub struct Listing {
 /// listing folder by folder keeps the rest. In OneDrive the vault and
 /// shared folders are always at the top of the drive. A folder that does
 /// not exist yet is an empty listing.
-pub fn list(rclone: &Rclone, fs: &str) -> Result<Listing, crate::rclone::RcError> {
+pub fn list(rclone: &Rclone, fs: &str, onedrive: Option<OneDrive>) -> Result<Listing, crate::rclone::RcError> {
     rclone.take_errors();
-    let Some(top) = list_job(rclone, fs, "", false)? else { return Ok(Listing::default()) };
+    let metadata = onedrive.is_some();
+    let Some(top) = list_job(rclone, fs, "", false, metadata)? else { return Ok(Listing::default()) };
     let mut listing = parse_listing(&top);
+    if let Some(od) = onedrive {
+        listing.shortcuts = listing_shortcuts(&top, od.drive_id);
+    }
     for dir in listing.dirs.clone() {
-        match list_job(rclone, fs, &dir, true) {
+        match list_job(rclone, fs, &dir, true, metadata) {
             Ok(Some(below)) => {
                 let below = parse_listing(&below);
                 listing.files.extend(below.files);
                 listing.dirs.extend(below.dirs);
+                listing.notebooks.extend(below.notebooks);
             }
             // Gone since the top was listed.
             Ok(None) => {}
@@ -233,8 +251,9 @@ fn unopened_dir(line: &str) -> Option<String> {
 }
 
 /// One `operations/list` job below `remote`; `None` if it does not exist.
-fn list_job(rclone: &Rclone, fs: &str, remote: &str, recurse: bool) -> Result<Option<Value>, crate::rclone::RcError> {
-    let job = rclone.call_async("operations/list", json!({ "fs": fs, "remote": remote, "opt": { "recurse": recurse, "noMimeType": true } }))?;
+fn list_job(rclone: &Rclone, fs: &str, remote: &str, recurse: bool, metadata: bool) -> Result<Option<Value>, crate::rclone::RcError> {
+    let opt = json!({ "recurse": recurse, "noMimeType": true, "metadata": metadata });
+    let job = rclone.call_async("operations/list", json!({ "fs": fs, "remote": remote, "opt": opt }))?;
     match rclone.wait_job(job, Duration::from_millis(250)) {
         Ok(status) => Ok(Some(status["output"]["list"].clone())),
         Err(crate::rclone::RcError::Job(text)) if text.contains("directory not found") => Ok(None),
@@ -261,10 +280,27 @@ fn parse_listing(list: &Value) -> Listing {
             listing.dirs.push(path.to_owned());
         } else {
             let mtime = item["ModTime"].as_str().and_then(epoch_seconds).unwrap_or_default();
-            listing.files.push(File { path: path.to_owned(), size: item["Size"].as_u64().unwrap_or_default(), mtime });
+            let file = File { path: path.to_owned(), size: item["Size"].as_u64().unwrap_or_default(), mtime };
+            if item["Metadata"]["package-type"].as_str() == Some("oneNote") {
+                listing.notebooks.push(file);
+            } else {
+                listing.files.push(file);
+            }
         }
     }
     listing
+}
+
+/// Folders in a top-level listing whose ID (`<drive>#<item>`) names
+/// another drive than `own`: shared folders added to "My files".
+fn listing_shortcuts(list: &Value, own: &str) -> Vec<String> {
+    list.as_array()
+        .into_iter()
+        .flatten()
+        .filter(|item| item["IsDir"].as_bool() == Some(true))
+        .filter(|item| item["ID"].as_str().and_then(|id| id.split_once('#')).is_some_and(|(drive, _)| !drive.eq_ignore_ascii_case(own)))
+        .filter_map(|item| item["Path"].as_str().map(str::to_owned))
+        .collect()
 }
 
 /// Seconds since 1970 of an RFC 3339 time as rclone writes it.
@@ -336,6 +372,11 @@ pub enum Group {
     SharedUnreadable,
     /// Any other folder that could not be listed.
     Unreadable,
+    /// A OneNote notebook: OneDrive does not hand it out as a file.
+    OneNote,
+    /// A folder someone shared, added to "My files": copied unless the
+    /// person leaves it out.
+    Shortcut,
 }
 
 impl Group {
@@ -390,6 +431,9 @@ pub struct Preview {
     /// Source paths of the files that are done already (for the report).
     #[serde(default)]
     pub done: Vec<String>,
+    /// The source is a OneDrive: the preview says what OneDrive keeps back.
+    #[serde(default)]
+    pub onedrive: bool,
 }
 
 /// A file that needs a decision, and its destination path for each fix.
@@ -428,6 +472,7 @@ pub fn analyse(source: &Listing, dest: &Listing, rules: &Rules, links: &[String]
         groups: Vec::new(),
         affected: Vec::new(),
         done: Vec::new(),
+        onedrive: false,
     };
     // Items by (group, path of the problematic component).
     let mut items: BTreeMap<(Group, String), Item> = BTreeMap::new();
@@ -474,6 +519,9 @@ pub fn analyse(source: &Listing, dest: &Listing, rules: &Rules, links: &[String]
                 None => {
                     preview.new_files += 1;
                     preview.new_bytes += file.size;
+                    if let Some(dir) = source.shortcuts.iter().find(|d| file.path.starts_with(&format!("{d}/"))) {
+                        add(Group::Shortcut, dir.clone(), None, None, file.size);
+                    }
                 }
             }
             continue;
@@ -512,8 +560,14 @@ pub fn analyse(source: &Listing, dest: &Listing, rules: &Rules, links: &[String]
     for link in links {
         add(Group::Symlink, link.clone(), None, None, 0);
     }
+    for notebook in &source.notebooks {
+        add(Group::OneNote, notebook.path.clone(), None, None, notebook.size);
+    }
     for (dir, group) in &source.unreadable {
         items.entry((*group, dir.clone())).or_insert(Item { path: dir.clone(), replaced: None, underscored: None, files: 0, bytes: 0 });
+    }
+    for dir in &source.shortcuts {
+        items.entry((Group::Shortcut, dir.clone())).or_insert(Item { path: dir.clone(), replaced: None, underscored: None, files: 0, bytes: 0 });
     }
 
     let mut groups: BTreeMap<Group, GroupSummary> = BTreeMap::new();
@@ -544,6 +598,13 @@ pub struct Decisions {
     /// How thoroughly the copy is checked afterwards.
     #[serde(default)]
     pub verify: crate::verify::Level,
+    /// True: copy shared folders added to "My files". Default true.
+    #[serde(default = "yes")]
+    pub shortcuts: bool,
+}
+
+fn yes() -> bool {
+    true
 }
 
 fn default_forbidden() -> Fix {
@@ -556,7 +617,7 @@ fn default_reserved() -> Fix {
 
 impl Default for Decisions {
     fn default() -> Decisions {
-        Decisions { overwrite: false, forbidden: Fix::Replace, reserved: Fix::Underscore, verify: crate::verify::Level::Thorough }
+        Decisions { overwrite: false, forbidden: Fix::Replace, reserved: Fix::Underscore, verify: crate::verify::Level::Thorough, shortcuts: true }
     }
 }
 
@@ -606,7 +667,22 @@ pub fn job(preview: &Preview, decisions: &Decisions) -> Job {
             job.skipped.push((item.path.clone(), summary.group));
         }
     }
-    for affected in &preview.affected {
+    let items = |group: Group| preview.groups.iter().filter(move |g| g.group == group).flat_map(|g| g.items.iter());
+    for notebook in items(Group::OneNote) {
+        job.exclude.push(format!("- {}", glob_escape(&notebook.path)));
+        job.skipped.push((notebook.path.clone(), Group::OneNote));
+    }
+    let mut left_out = Vec::new();
+    if !decisions.shortcuts {
+        for dir in items(Group::Shortcut) {
+            job.exclude.push(format!("- {}/**", glob_escape(&dir.path)));
+            job.skipped.push((dir.path.clone(), Group::Shortcut));
+            job.bytes -= dir.bytes.min(job.bytes);
+            job.files -= dir.files.min(job.files);
+            left_out.push(format!("{}/", dir.path));
+        }
+    }
+    for affected in preview.affected.iter().filter(|a| !left_out.iter().any(|d| a.path.starts_with(d))) {
         if affected.problems.is_empty() {
             // Only a different copy in the destination.
             if decisions.overwrite {
@@ -677,8 +753,9 @@ pub fn build(rclone: &Rclone, accounts: &Accounts, plan: &crate::run::RunPlan) -
     rclone.mark_source(&source.id);
     let src_fs = accounts.fs(&source.id, &plan.source.folder).map_err(|_| PreviewError::Failed)?;
     let dst_fs = accounts.fs(&dest.id, &plan.dest.folder).map_err(|_| PreviewError::Failed)?;
-    let src_list = list(rclone, &src_fs).map_err(|e| PreviewError::Source(reach(&e.to_string())))?;
-    let dst_list = list(rclone, &dst_fs).map_err(|e| PreviewError::Dest(reach(&e.to_string())))?;
+    let onedrive = (source.kind == Kind::OneDrive).then(|| OneDrive { drive_id: source.params.get("drive_id").map(String::as_str).unwrap_or_default() });
+    let src_list = list(rclone, &src_fs, onedrive).map_err(|e| PreviewError::Source(reach(&e.to_string())))?;
+    let dst_list = list(rclone, &dst_fs, None).map_err(|e| PreviewError::Dest(reach(&e.to_string())))?;
     // Without knowing what a destination folder holds, nothing is safe to
     // put there.
     if !dst_list.unreadable.is_empty() {
@@ -706,7 +783,9 @@ pub fn build(rclone: &Rclone, accounts: &Accounts, plan: &crate::run::RunPlan) -
         _ => Vec::new(),
     };
     let free = free_space(rclone, accounts, &dest.id);
-    Ok(analyse(&src_list, &dst_list, &rules, &links, free))
+    let mut preview = analyse(&src_list, &dst_list, &rules, &links, free);
+    preview.onedrive = onedrive.is_some();
+    Ok(preview)
 }
 
 /// Free bytes in the destination account, if it says.
@@ -815,6 +894,7 @@ mod tests {
             ],
             dirs: vec!["a:b".into()],
             unreadable: vec![("Persönlicher Tresor".into(), Group::Vault)],
+            ..Listing::default()
         };
         let dest = Listing {
             files: vec![file("Grün.txt", 10, 1000), file("Brief.txt", 20, 2001), file("Anders.txt", 41, 4000), file("Teil.part_", 7, 7000)],
@@ -868,6 +948,50 @@ mod tests {
         assert!(bold.skipped.contains(&("a:b/aux.txt".to_owned(), Group::Reserved)));
         assert_eq!(bold.renamed, [("x?.txt".to_owned(), "x_.txt".to_owned())]);
         assert_eq!(bold.bytes, 30 + 40 + 2);
+    }
+
+    #[test]
+    fn finds_notebooks_and_shared_folders_in_onedrive_listings() {
+        // As rclone 1.76 lists OneDrive Personal with metadata: IDs are
+        // `<drive>#<item>`; a shared folder names the other drive.
+        let top = json!([
+            {"Path": "Dokumente", "IsDir": true, "ID": "abc123#ABC123!101"},
+            {"Path": "Von Anna", "IsDir": true, "ID": "f00d42#F00D42!7"},
+            {"Path": "Notizen", "IsDir": false, "Size": 0, "ModTime": "2024-01-01T00:00:00Z", "ID": "abc123#ABC123!9", "Metadata": {"package-type": "oneNote"}},
+            {"Path": "a.txt", "IsDir": false, "Size": 3, "ModTime": "2024-01-01T00:00:00Z", "ID": "abc123#ABC123!10", "Metadata": {}}
+        ]);
+        assert_eq!(listing_shortcuts(&top, "ABC123"), ["Von Anna"]);
+        let listing = parse_listing(&top);
+        assert_eq!(listing.notebooks.iter().map(|f| f.path.as_str()).collect::<Vec<_>>(), ["Notizen"]);
+        assert_eq!(listing.files.iter().map(|f| f.path.as_str()).collect::<Vec<_>>(), ["a.txt"]);
+    }
+
+    #[test]
+    fn leaves_out_notebooks_and_on_request_shared_folders() {
+        let source = Listing {
+            files: vec![file("a.txt", 3, 1), file("Von Anna/b.txt", 5, 1), file("Von Anna/c:d.txt", 7, 1)],
+            notebooks: vec![file("Notizen", 0, 1)],
+            shortcuts: vec!["Von Anna".into()],
+            ..Listing::default()
+        };
+        let preview = analyse(&source, &Listing::default(), &strict(), &[], None);
+        assert_eq!(preview.files, 3, "notebooks are not files to copy");
+        let group = |g: Group| preview.groups.iter().find(|s| s.group == g).cloned().unwrap();
+        assert_eq!(group(Group::OneNote).items[0].path, "Notizen");
+        let shared = group(Group::Shortcut);
+        assert_eq!((shared.items[0].path.as_str(), shared.items[0].files, shared.items[0].bytes), ("Von Anna", 1, 5), "new files below it");
+
+        let with = job(&preview, &Decisions::default());
+        assert!(with.exclude.contains(&"- /Notizen".to_owned()));
+        assert!(with.skipped.contains(&("Notizen".to_owned(), Group::OneNote)));
+        assert_eq!((with.files, with.bytes), (3, 15));
+        assert_eq!(with.renamed.len(), 1);
+
+        let without = job(&preview, &Decisions { shortcuts: false, ..Decisions::default() });
+        assert!(without.exclude.contains(&"- /Von Anna/**".to_owned()));
+        assert!(without.skipped.contains(&("Von Anna".to_owned(), Group::Shortcut)));
+        assert_eq!((without.files, without.bytes), (1, 3));
+        assert!(without.renamed.is_empty(), "nothing below a folder left out");
     }
 
     #[test]

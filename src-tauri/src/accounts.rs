@@ -68,8 +68,9 @@ impl Kind {
         match self {
             Kind::Nextcloud => &[("vendor", "nextcloud")],
             // Personal accounts only, and rclone may renew the token only
-            // for reading (see onedrive.rs).
-            Kind::OneDrive => &[("access_scopes", crate::onedrive::RCLONE_SCOPES), ("tenant", "consumers")],
+            // for reading (see onedrive.rs). OneNote notebooks show up in
+            // listings, so the preview can name them (preview.rs).
+            Kind::OneDrive => &[("access_scopes", crate::onedrive::RCLONE_SCOPES), ("tenant", "consumers"), ("expose_onenote_files", "true")],
             Kind::Local => &[],
         }
     }

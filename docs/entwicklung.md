@@ -259,7 +259,9 @@ Einstellungen. Schlüssel, `latest.json` und Release: siehe
   `operations/copyfile` nur mit `_config.IgnoreExisting = true`, außer das
   Ziel ist für den Lauf freigegeben (`allow_overwrite`, nur nach der Wahl
   „Überschreiben“). Parameter von `config/create` sind je Anbieter
-  gelistet (`BACKEND_PARAMS`). Neue rc-Befehle nur hier, mit
+  gelistet (`BACKEND_PARAMS`); OneDrive-Konten bekommen
+  `expose_onenote_files`, damit OneNote-Notizbücher in Listen erscheinen
+  (#10, freigegeben). Neue rc-Befehle nur hier, mit
   Test und Freigabe (Regel 3 in `CLAUDE.md`).
 - **Ende:** Beim Beenden der App (`RunEvent::Exit`, z. B. ⌘Q) `core/quit`,
   nach 2 s wird der Prozess beendet. macOS beendet Kinder nicht mit dem
@@ -405,6 +407,17 @@ den Speicherorten.
   Filterregeln in `Job::leave_out` (`- /<Ordner>/**`), die Kopieren und
   Prüfen anwenden, und führt sie unter „übersprungen“. Ein nicht lesbarer
   Ordner im Ziel lässt die Vorschau scheitern (`dest.failed`).
+- **OneDrive-Sonderfälle** (Quelle OneDrive, `preview::OneDrive` mit der
+  eigenen `drive_id`): gelistet wird mit `metadata`. Einträge mit
+  `package-type = oneNote` sind Notizbücher (`Listing::notebooks`, Gruppe
+  `oneNote`): nicht in den Dateien, in `Job::exclude` und unter
+  „übersprungen“. Ordner der obersten Ebene, deren `ID`
+  (`<laufwerk>#<eintrag>`) ein fremdes Laufwerk nennt, sind geteilte
+  Ordner, die die Person zu „Meine Dateien“ hinzugefügt hat (Gruppe
+  `shortcut`, gezählt werden ihre neuen Dateien). `Decisions::shortcuts`
+  (Standard: mitkopieren) lässt sie sonst per Filter weg. „Für mich
+  freigegeben“ kann rclone nicht; die Vorschau sagt es bei jeder
+  OneDrive-Quelle in einem Satz (`Preview::onedrive`).
 - **Vergleich:** Namen in NFC (`nfc`, `icu_normalizer` aus dem Baum).
   Gleich groß und höchstens eine Sekunde Unterschied im Datum heißt
   „schon da“. Eine umbenannte Datei gilt unter beiden möglichen neuen

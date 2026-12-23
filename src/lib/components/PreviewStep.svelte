@@ -25,11 +25,13 @@
     existing: { options: ["skip", "overwrite"] },
     forbidden: { options: ["replace", "underscore", "skip"] },
     reserved: { options: ["underscore", "skip"] },
+    shortcut: { options: ["copy", "skip"] },
   };
 
   function valueOf(group: Group): string {
     if (group === "existing") return preview.decisions.overwrite ? "overwrite" : "skip";
     if (group === "forbidden") return preview.decisions.forbidden;
+    if (group === "shortcut") return preview.decisions.shortcuts ? "copy" : "skip";
     return preview.decisions.reserved;
   }
 
@@ -37,6 +39,7 @@
     if (group === "existing") preview.decisions = { ...preview.decisions, overwrite: option === "overwrite" };
     else if (group === "forbidden") preview.decisions = { ...preview.decisions, forbidden: option as "replace" | "underscore" | "skip" };
     else if (group === "reserved") preview.decisions = { ...preview.decisions, reserved: option as "underscore" | "skip" };
+    else if (group === "shortcut") preview.decisions = { ...preview.decisions, shortcuts: option === "copy" };
     void preview.decide();
   }
 
@@ -119,6 +122,13 @@
         </details>
       </section>
     {/each}
+
+    {#if view.onedrive}
+      <section class="card group" aria-labelledby="onedrive-title">
+        <h2 id="onedrive-title">{t("preview.onedrive.title")}</h2>
+        <p class="text-secondary">{t("preview.onedrive.shared")}</p>
+      </section>
+    {/if}
 
     <section class="card group" aria-labelledby="verify-title">
       <h2 id="verify-title">{t("preview.verify.title")}</h2>

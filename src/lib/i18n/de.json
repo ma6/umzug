@@ -298,6 +298,18 @@
         "title": "{count} Ordner, die Umzug nicht lesen kann",
         "title_one": "1 Ordner, den Umzug nicht lesen kann",
         "text": "Umzug kopiert diese Ordner nicht. Prüfe, ob du sie in der Quelle öffnen kannst, und schau dann noch einmal."
+      },
+      "oneNote": {
+        "title": "{count} OneNote-Notizbücher",
+        "title_one": "1 OneNote-Notizbuch",
+        "text": "OneDrive gibt OneNote-Notizbücher nicht als Dateien heraus, darum kopiert Umzug sie nicht. Öffne sie in OneNote und exportiere sie, oder lass sie in OneDrive."
+      },
+      "shortcut": {
+        "title": "{count} Ordner, die jemand mit dir geteilt hat",
+        "title_one": "1 Ordner, den jemand mit dir geteilt hat",
+        "text": "Diese Ordner hat jemand mit dir geteilt, und du hast sie zu deinen Dateien hinzugefügt. Sie gehören der anderen Person.",
+        "copy": "Mitkopieren",
+        "skip": "Weglassen"
       }
     },
     "error": {
@@ -326,6 +338,10 @@
       "thorough": "Gründlich: Größe und Prüfsumme. Dauert länger, wenn das Ziel dafür gelesen werden muss",
       "quick": "Schnell: Größe und Datum. Gut, wenn du einen Umzug noch einmal startest",
       "bytes": "Byte für Byte: liest beide Seiten ganz. Dauert am längsten"
+    },
+    "onedrive": {
+      "title": "Was Umzug aus OneDrive nicht kopiert",
+      "shared": "Was andere nur mit dir geteilt haben, kopiert Umzug nicht. Füge es auf onedrive.com zu „Meine Dateien“ hinzu, wenn es mit soll, und schau dann noch einmal."
     }
   },
   "copy": {

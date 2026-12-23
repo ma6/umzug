@@ -90,7 +90,9 @@ const BACKEND_PARAMS: [(&str, &[&str]); 3] = [
     ("local", &[]),
     // `config_template` (the page after the login) and
     // `config_auth_no_browser` only live for the login call.
-    ("onedrive", &["token", "drive_id", "drive_type", "access_scopes", "tenant", "config_template", "config_auth_no_browser"]),
+    // `expose_onenote_files` only lets OneNote notebooks show up in
+    // listings, so the preview can name them (#10).
+    ("onedrive", &["token", "drive_id", "drive_type", "access_scopes", "tenant", "expose_onenote_files", "config_template", "config_auth_no_browser"]),
     ("webdav", &["url", "vendor", "user", "pass"]),
 ];
 
@@ -486,7 +488,7 @@ mod tests {
 
     #[test]
     fn accounts_have_only_known_options() {
-        let onedrive = json!({"token": "{}", "drive_id": "d", "drive_type": "personal", "access_scopes": "Files.Read.All offline_access", "tenant": "consumers"});
+        let onedrive = json!({"token": "{}", "drive_id": "d", "drive_type": "personal", "access_scopes": "Files.Read.All offline_access", "tenant": "consumers", "expose_onenote_files": "true"});
         ok("config/create", json!({"name": "umzug_od", "type": "onedrive", "parameters": onedrive}));
         ok("config/create", json!({"name": "umzug_nc", "type": "webdav", "parameters": {"url": "u", "vendor": "nextcloud", "user": "s", "pass": "p"}}));
         ok("config/create", json!({"name": "umzug_l", "type": "local", "parameters": {}}));
@@ -497,7 +499,6 @@ mod tests {
             ("webdav", "encoding"),
             ("webdav", "token"),
             ("onedrive", "pass"),
-            ("onedrive", "expose_onenote_files"),
             ("onedrive", "server_side_across_configs"),
         ] {
             let params = json!({"name": "umzug_x", "type": kind, "parameters": {key: "1"}});

@@ -6,12 +6,12 @@ import { invoke } from "@tauri-apps/api/core";
 import { announce } from "./announcer.svelte";
 import { t } from "./i18n/index.svelte";
 
-export type Group = "existing" | "forbidden" | "reserved" | "tooLong" | "symlink" | "vault" | "sharedUnreadable" | "unreadable";
+export type Group = "existing" | "forbidden" | "reserved" | "tooLong" | "symlink" | "vault" | "sharedUnreadable" | "unreadable" | "oneNote" | "shortcut";
 
-/** Groups of whole folders whose content Umzug could not read: counted by folder. */
-export const FOLDER_GROUPS: Group[] = ["vault", "sharedUnreadable", "unreadable"];
+/** Groups of whole folders (unreadable ones, shared ones): counted by folder. */
+export const FOLDER_GROUPS: Group[] = ["vault", "sharedUnreadable", "unreadable", "shortcut"];
 
-/** What a group's title counts: folders for unreadable folders, files otherwise. */
+/** What a group's title counts: folders for folder groups, files otherwise. */
 export function groupCount(summary: GroupSummary): number {
   return FOLDER_GROUPS.includes(summary.group) ? summary.items.length : summary.files;
 }
@@ -28,12 +28,14 @@ export type PreviewView = {
   newBytes: number;
   free: number | null;
   groups: GroupSummary[];
+  /** The source is a OneDrive: the preview says what OneDrive keeps back. */
+  onedrive: boolean;
 };
 export type Level = "quick" | "thorough" | "bytes";
-export type Decisions = { overwrite: boolean; forbidden: Fix; reserved: Fix; verify: Level };
+export type Decisions = { overwrite: boolean; forbidden: Fix; reserved: Fix; verify: Level; shortcuts: boolean };
 export type JobView = { bytes: number; renamed: number; skipped: number; fits: boolean };
 
-export const DEFAULT_DECISIONS: Decisions = { overwrite: false, forbidden: "replace", reserved: "underscore", verify: "thorough" };
+export const DEFAULT_DECISIONS: Decisions = { overwrite: false, forbidden: "replace", reserved: "underscore", verify: "thorough", shortcuts: true };
 /** Recommended first. */
 export const LEVELS: Level[] = ["thorough", "quick", "bytes"];
 

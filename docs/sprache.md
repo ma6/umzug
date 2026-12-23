@@ -138,6 +138,9 @@ auftauchen.
 | Prüfen | check | Vergleich jeder kopierten Datei mit der Quelle (Größe, Prüfsumme) |
 | Prüfsumme | checksum | Fingerabdruck des Inhalts einer Datei |
 | Bericht | report | Ergebnis eines Laufs: kopiert, übersprungen, fehlgeschlagen |
+| Persönlicher Tresor | Personal Vault | der gesperrte Bereich in OneDrive; Umzug kann ihn nicht lesen, nie „Vault“ im deutschen Text |
+| OneNote-Notizbuch | OneNote notebook | gibt OneDrive nicht als Datei heraus; Rat: in OneNote exportieren |
+| Ordner, die jemand mit dir geteilt hat / Mitkopieren / Weglassen | folders someone shared with you / copy as well / leave out | geteilte Ordner, die die Person zu „Meine Dateien“ hinzugefügt hat; nie „Verknüpfung“ oder „Shortcut“ (Verknüpfung heißt bei Umzug der symbolische Link auf dem Mac) |
 | Bericht weitergeben | share report | öffnet das Teilen-Menü von macOS mit dem Bericht, um jemanden um Hilfe zu bitten |
 | Pausieren und beenden / Weiterkopieren | pause and quit / keep copying | die Knöpfe der Nachfrage, wenn man Umzug während des Kopierens beendet |
 | Bericht sichern | save report | speichert den Bericht als Markdown und CSV an einem Ort, den die Person wählt |
