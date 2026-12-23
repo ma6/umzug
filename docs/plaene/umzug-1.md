@@ -175,6 +175,24 @@ download=true`, damit umbenannte Dateien ihr Gegenstück finden.
   überspringen (Standard) und im Bericht auflisten, mit Hinweis auf den
   Export über OneNote; Verknüpfungen: mitkopieren oder überspringen.
   Spike klärt, was rclone 1.76 bei `remoteItem` und Tresor genau tut.
+- **Spike (23.12.2026, #10)**, aus rclone 1.76.1 (`backend/onedrive`,
+  `fs/walk`) und `docs/content/onedrive.md`, ohne echtes Konto:
+  - OneNote: rclone blendet Notizbücher aus (`itemToDirEntry`); mit
+    `expose_onenote_files` erscheinen sie als je eine Datei mit
+    Metadaten `package-type = oneNote`, lesen geht nicht.
+  - Tresor: eine Verknüpfung, deren Auflisten mit `invalidResourceId:
+    ObjectHandle is Invalid` scheitert. Verknüpfte geteilte Ordner listet
+    rclone wie normale Ordner (die `ID` trägt dann das fremde Laufwerk:
+    `<laufwerk>#<eintrag>`); manche scheitern mit `invalidRequest: … drive
+    id appears to be malformed`.
+  - Ein rekursives Auflisten ohne `--fast-list` listet an so einem Ordner
+    vorbei weiter, meldet aber am Ende einen Fehler (`walk.listRwalk`).
+    Die Vorschau scheiterte damit ganz. Filter auf den Ordner vermeiden
+    den Fehler.
+  - „Für mich freigegeben“ kann rclone nicht (Issue #4062).
+  - Entscheidung: kein eigener Graph-Aufruf. Auflisten je Ordner der
+    obersten Ebene, nicht lesbare Ordner auslassen und nennen;
+    `expose_onenote_files` für OneDrive-Konten (Allowlist, freigegeben).
 
 ### Nextcloud
 

@@ -279,13 +279,19 @@ pub fn summarise(level: Level, plan: Option<&HashPlan>, files: &[Checked]) -> Su
 }
 
 /// Lists a side recursively, with checksums of `kind` if given.
-fn list(rclone: &Rclone, fs: &str, kind: Option<&str>) -> Result<Vec<Entry>, RcError> {
+/// Lists `fs`, without the folders the preview could not list (`leave_out`
+/// rules): rclone would fail the whole listing on them.
+fn list(rclone: &Rclone, fs: &str, kind: Option<&str>, leave_out: &[String]) -> Result<Vec<Entry>, RcError> {
     let mut opt = json!({ "recurse": true, "noMimeType": true });
     if let Some(kind) = kind {
         opt["showHash"] = json!(true);
         opt["hashTypes"] = json!([kind]);
     }
-    let job = rclone.call_async("operations/list", json!({ "fs": fs, "remote": "", "opt": opt }))?;
+    let mut params = json!({ "fs": fs, "remote": "", "opt": opt });
+    if !leave_out.is_empty() {
+        params["_filter"] = json!({ "FilterRule": leave_out });
+    }
+    let job = rclone.call_async("operations/list", params)?;
     let status = match rclone.wait_job(job, Duration::from_millis(250)) {
         Ok(status) => status,
         Err(RcError::Job(text)) if text.contains("directory not found") => return Ok(Vec::new()),
@@ -552,8 +558,8 @@ fn check(
         crate::run::Reach::Unreachable => VerifyError::Unreachable,
         _ => VerifyError::Failed,
     };
-    let source_list = list(rclone, &src_fs, listed_kind(hashes.as_ref().is_some_and(|p| p.read_source))).map_err(unreachable)?;
-    let dest_list = list(rclone, &dst_fs, listed_kind(hashes.as_ref().is_some_and(|p| p.read_dest))).map_err(unreachable)?;
+    let source_list = list(rclone, &src_fs, listed_kind(hashes.as_ref().is_some_and(|p| p.read_source)), &job.leave_out).map_err(unreachable)?;
+    let dest_list = list(rclone, &dst_fs, listed_kind(hashes.as_ref().is_some_and(|p| p.read_dest)), &job.leave_out).map_err(unreachable)?;
     let (mut files, pending) = compare(&source_list, &dest_list, &job, &failures, level, hashes.as_ref());
 
     if let Some(hp) = &hashes {

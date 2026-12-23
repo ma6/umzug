@@ -283,6 +283,21 @@
         "title": "{count} Verknüpfungen",
         "title_one": "1 Verknüpfung",
         "text": "Symbolische Links kopiert Umzug nicht. Liegen die Dateien, auf die sie zeigen, im gewählten Ordner, kopiert Umzug diese."
+      },
+      "vault": {
+        "title": "Dein persönlicher Tresor",
+        "title_one": "Dein persönlicher Tresor",
+        "text": "Den persönlichen Tresor in OneDrive kann Umzug nicht lesen und kopiert ihn nicht. Lade die Dateien darin auf onedrive.com herunter und lege sie selbst in dein Ziel."
+      },
+      "sharedUnreadable": {
+        "title": "{count} geteilte Ordner, die OneDrive nicht herausgibt",
+        "title_one": "1 geteilter Ordner, den OneDrive nicht herausgibt",
+        "text": "Diese Ordner hat jemand mit dir geteilt. OneDrive gibt sie an Umzug nicht heraus, darum kopiert Umzug sie nicht. Lade die Dateien auf onedrive.com herunter und lege sie selbst in dein Ziel."
+      },
+      "unreadable": {
+        "title": "{count} Ordner, die Umzug nicht lesen kann",
+        "title_one": "1 Ordner, den Umzug nicht lesen kann",
+        "text": "Umzug kopiert diese Ordner nicht. Prüfe, ob du sie in der Quelle öffnen kannst, und schau dann noch einmal."
       }
     },
     "error": {
@@ -416,7 +431,7 @@
       "failed": "Diese Dateien konnten nicht kopiert werden.",
       "differs": "Diese Dateien sind im Ziel, aber nicht gleich.",
       "missing": "Diese Dateien fehlen im Ziel.",
-      "skipped": "Diese Dateien hast du in der Vorschau übersprungen."
+      "skipped": "Diese Dateien und Ordner hat Umzug nicht kopiert. Bei jeder steht, warum."
     },
     "more": "und {count} weitere. Alle stehen im gesicherten Bericht.",
     "saveText": "Sichere den Bericht, um ihn aufzuheben oder jemandem zu zeigen. Umzug legt zwei Dateien an: eine zum Lesen und eine Tabelle mit allen Dateien.",

@@ -283,6 +283,21 @@
         "title": "{count} symbolic links",
         "title_one": "1 symbolic link",
         "text": "Umzug does not copy symbolic links. If the files they point to are in the chosen folder, Umzug copies those."
+      },
+      "vault": {
+        "title": "Your Personal Vault",
+        "title_one": "Your Personal Vault",
+        "text": "Umzug cannot read the Personal Vault in OneDrive and does not copy it. Download the files in it on onedrive.com and put them into your destination yourself."
+      },
+      "sharedUnreadable": {
+        "title": "{count} shared folders OneDrive does not hand out",
+        "title_one": "1 shared folder OneDrive does not hand out",
+        "text": "Someone shared these folders with you. OneDrive does not hand them out to Umzug, so Umzug does not copy them. Download the files on onedrive.com and put them into your destination yourself."
+      },
+      "unreadable": {
+        "title": "{count} folders Umzug cannot read",
+        "title_one": "1 folder Umzug cannot read",
+        "text": "Umzug does not copy these folders. Check that you can open them in the source, then look again."
       }
     },
     "error": {
@@ -416,7 +431,7 @@
       "failed": "These files could not be copied.",
       "differs": "These files are in the destination, but not the same.",
       "missing": "These files are missing in the destination.",
-      "skipped": "You skipped these files in the preview."
+      "skipped": "Umzug did not copy these files and folders. Each says why."
     },
     "more": "and {count} more. All of them are in the saved report.",
     "saveText": "Save the report to keep it or to show it to someone. Umzug creates two files: one to read and a table with every file.",

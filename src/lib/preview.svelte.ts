@@ -6,7 +6,15 @@ import { invoke } from "@tauri-apps/api/core";
 import { announce } from "./announcer.svelte";
 import { t } from "./i18n/index.svelte";
 
-export type Group = "existing" | "forbidden" | "reserved" | "tooLong" | "symlink";
+export type Group = "existing" | "forbidden" | "reserved" | "tooLong" | "symlink" | "vault" | "sharedUnreadable" | "unreadable";
+
+/** Groups of whole folders whose content Umzug could not read: counted by folder. */
+export const FOLDER_GROUPS: Group[] = ["vault", "sharedUnreadable", "unreadable"];
+
+/** What a group's title counts: folders for unreadable folders, files otherwise. */
+export function groupCount(summary: GroupSummary): number {
+  return FOLDER_GROUPS.includes(summary.group) ? summary.items.length : summary.files;
+}
 export type Fix = "replace" | "underscore" | "skip";
 
 export type Item = { path: string; replaced: string | null; underscored: string | null; files: number; bytes: number };

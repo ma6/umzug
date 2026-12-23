@@ -148,7 +148,7 @@ struct Texts {
     csv_note: &'static str,
     no_secrets: &'static str,
     // Reasons and what to do.
-    groups: [(&'static str, &'static str); 5],
+    groups: [(&'static str, &'static str); 8],
     too_large: &'static str,
     full: &'static str,
     locked: &'static str,
@@ -176,7 +176,7 @@ fn texts(lang: Lang) -> Texts {
                 "Diese Dateien konnten nicht kopiert werden.",
                 "Diese Dateien sind im Ziel, aber nicht gleich.",
                 "Diese Dateien fehlen im Ziel.",
-                "Diese Dateien hast du in der Vorschau übersprungen.",
+                "Diese Dateien und Ordner hat Umzug nicht kopiert. Bei jeder steht, warum.",
                 "Diese Dateien sind kopiert, aber nicht geprüft.",
                 "",
                 "",
@@ -189,6 +189,9 @@ fn texts(lang: Lang) -> Texts {
                 ("Der Name ist im Ziel nicht erlaubt.", "Benenne die Datei in der Quelle um, oder wähle in der Vorschau einen anderen Namen."),
                 ("Der Name ist für das Ziel zu lang.", "Kürze den Namen in der Quelle und starte den Umzug noch einmal."),
                 ("Das ist eine Verknüpfung auf deinem Mac.", "Kopiere bei Bedarf das Original."),
+                ("Das ist dein persönlicher Tresor in OneDrive. Umzug kann ihn nicht lesen.", "Öffne den Tresor auf onedrive.com, lade die Dateien darin herunter und lege sie selbst in dein Ziel."),
+                ("Diesen Ordner hat jemand mit dir geteilt, aber OneDrive gibt ihn an Umzug nicht heraus.", "Öffne den Ordner auf onedrive.com, lade die Dateien herunter und lege sie selbst in dein Ziel."),
+                ("Diesen Ordner konnte Umzug nicht lesen.", "Prüfe, ob du den Ordner in der Quelle öffnen kannst, und starte den Umzug dann noch einmal."),
             ],
             too_large: "Die Datei ist größer, als dein Anbieter erlaubt. Teile sie auf oder lege sie anders ab.",
             full: "Das Ziel ist voll. Schaffe Platz und starte den Umzug dann noch einmal.",
@@ -214,7 +217,7 @@ fn texts(lang: Lang) -> Texts {
                 "These files could not be copied.",
                 "These files are in the destination, but not the same.",
                 "These files are missing in the destination.",
-                "You skipped these files in the preview.",
+                "Umzug did not copy these files and folders. Each says why.",
                 "These files are copied, but not checked.",
                 "",
                 "",
@@ -227,6 +230,9 @@ fn texts(lang: Lang) -> Texts {
                 ("The name is not allowed in the destination.", "Rename the file in the source, or choose another name in the preview."),
                 ("The name is too long for the destination.", "Shorten the name in the source and start the move again."),
                 ("This is a link on your Mac.", "Copy the original if you need it."),
+                ("This is your Personal Vault in OneDrive. Umzug cannot read it.", "Open the vault on onedrive.com, download the files in it and put them into your destination yourself."),
+                ("Someone shared this folder with you, but OneDrive does not hand it out to Umzug.", "Open the folder on onedrive.com, download the files and put them into your destination yourself."),
+                ("Umzug could not read this folder.", "Check that you can open the folder in the source, then start the move again."),
             ],
             too_large: "The file is larger than your provider allows. Split it or store it another way.",
             full: "The destination is full. Make space, then start the move again.",
@@ -248,6 +254,9 @@ fn group_index(group: Group) -> usize {
         Group::Reserved => 2,
         Group::TooLong => 3,
         Group::Symlink => 4,
+        Group::Vault => 5,
+        Group::SharedUnreadable => 6,
+        Group::Unreadable => 7,
     }
 }
 
@@ -318,6 +327,20 @@ pub fn build(runs: &Runs, accounts: &Accounts, redactor: &Redactor, id: &str, la
                     reason,
                     advice: advice.to_owned(),
                     method: file.method.clone().unwrap_or_default(),
+                });
+            }
+            // Folders that could not be listed have no files in the check.
+            for (path, group) in job.skipped.iter().filter(|(_, g)| g.is_unreadable()) {
+                let (why, what) = t.groups[group_index(*group)];
+                lines.push(Line {
+                    source: path.clone(),
+                    dest: path.clone(),
+                    size: 0,
+                    mtime: 0,
+                    status: Status::Skipped,
+                    reason: why.to_owned(),
+                    advice: what.to_owned(),
+                    method: String::new(),
                 });
             }
         }

@@ -417,7 +417,7 @@ fn copy(
             "createEmptySrcDirs": true,
             "_group": id,
             "_config": config,
-            "_filter": { "FilterRule": job.exclude },
+            "_filter": { "FilterRule": job.leave_out.iter().chain(&job.exclude).collect::<Vec<_>>() },
         });
         match runner.follow("sync/copy", params, report) {
             Ended::Ok => {

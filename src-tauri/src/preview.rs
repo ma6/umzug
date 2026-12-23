@@ -185,18 +185,72 @@ pub struct File {
 pub struct Listing {
     pub files: Vec<File>,
     pub dirs: Vec<String>,
+    /// Folders at the top that could not be listed, with why: the OneDrive
+    /// vault, a shared folder OneDrive cannot hand out, a folder without
+    /// access. Their content is unknown; the copy leaves them out.
+    pub unreadable: Vec<(String, Group)>,
 }
 
-/// Lists `fs` recursively as a job, so a large drive does not run into the
-/// call's time limit. A folder that does not exist yet is an empty listing.
+/// Lists `fs` in jobs, so a large drive does not run into the call's time
+/// limit: the top level first, then each folder in it on its own. rclone
+/// lists on past a folder it cannot read, but then fails the whole job;
+/// listing folder by folder keeps the rest. In OneDrive the vault and
+/// shared folders are always at the top of the drive. A folder that does
+/// not exist yet is an empty listing.
 pub fn list(rclone: &Rclone, fs: &str) -> Result<Listing, crate::rclone::RcError> {
-    let job = rclone.call_async("operations/list", json!({ "fs": fs, "remote": "", "opt": { "recurse": true, "noMimeType": true } }))?;
-    let status = match rclone.wait_job(job, Duration::from_millis(250)) {
-        Ok(status) => status,
-        Err(crate::rclone::RcError::Job(text)) if text.contains("directory not found") => return Ok(Listing::default()),
-        Err(e) => return Err(e),
-    };
-    Ok(parse_listing(&status["output"]["list"]))
+    rclone.take_errors();
+    let Some(top) = list_job(rclone, fs, "", false)? else { return Ok(Listing::default()) };
+    let mut listing = parse_listing(&top);
+    for dir in listing.dirs.clone() {
+        match list_job(rclone, fs, &dir, true) {
+            Ok(Some(below)) => {
+                let below = parse_listing(&below);
+                listing.files.extend(below.files);
+                listing.dirs.extend(below.dirs);
+            }
+            // Gone since the top was listed.
+            Ok(None) => {}
+            Err(crate::rclone::RcError::Job(text)) => listing.unreadable.push((dir, unreadable_kind(&text))),
+            Err(e) => return Err(e),
+        }
+    }
+    // A folder on the Mac without access is listed as empty, with an error
+    // line: it counts as unreadable too.
+    for dir in rclone.take_errors().iter().filter_map(|line| unopened_dir(line)) {
+        if !dir.is_empty() && !listing.unreadable.iter().any(|(d, _)| *d == dir) {
+            listing.files.retain(|f| !f.path.starts_with(&format!("{dir}/")));
+            listing.unreadable.push((dir, Group::Unreadable));
+        }
+    }
+    listing.unreadable.sort();
+    Ok(listing)
+}
+
+/// The folder in rclone's "failed to open directory" error line.
+fn unopened_dir(line: &str) -> Option<String> {
+    let rest = line.split_once(": failed to open directory \"")?.1;
+    Some(rest.split_once('"')?.0.to_owned())
+}
+
+/// One `operations/list` job below `remote`; `None` if it does not exist.
+fn list_job(rclone: &Rclone, fs: &str, remote: &str, recurse: bool) -> Result<Option<Value>, crate::rclone::RcError> {
+    let job = rclone.call_async("operations/list", json!({ "fs": fs, "remote": remote, "opt": { "recurse": recurse, "noMimeType": true } }))?;
+    match rclone.wait_job(job, Duration::from_millis(250)) {
+        Ok(status) => Ok(Some(status["output"]["list"].clone())),
+        Err(crate::rclone::RcError::Job(text)) if text.contains("directory not found") => Ok(None),
+        Err(e) => Err(e),
+    }
+}
+
+/// Why a folder could not be listed, from rclone's error.
+fn unreadable_kind(error: &str) -> Group {
+    if error.contains("invalidResourceId") {
+        Group::Vault
+    } else if error.contains("drive id appears to be malformed") {
+        Group::SharedUnreadable
+    } else {
+        Group::Unreadable
+    }
 }
 
 fn parse_listing(list: &Value) -> Listing {
@@ -275,6 +329,20 @@ pub enum Group {
     TooLong,
     /// A link on the Mac; not copied.
     Symlink,
+    /// The OneDrive vault: locked, rclone cannot list it.
+    Vault,
+    /// A folder someone shared, added to "My files", that OneDrive does
+    /// not hand out.
+    SharedUnreadable,
+    /// Any other folder that could not be listed.
+    Unreadable,
+}
+
+impl Group {
+    /// Whole folders of unknown content, left out of copy and check.
+    pub fn is_unreadable(self) -> bool {
+        matches!(self, Group::Vault | Group::SharedUnreadable | Group::Unreadable)
+    }
 }
 
 /// One affected file or folder, as the preview shows it.
@@ -444,6 +512,9 @@ pub fn analyse(source: &Listing, dest: &Listing, rules: &Rules, links: &[String]
     for link in links {
         add(Group::Symlink, link.clone(), None, None, 0);
     }
+    for (dir, group) in &source.unreadable {
+        items.entry((*group, dir.clone())).or_insert(Item { path: dir.clone(), replaced: None, underscored: None, files: 0, bytes: 0 });
+    }
 
     let mut groups: BTreeMap<Group, GroupSummary> = BTreeMap::new();
     for ((group, _), item) in items {
@@ -498,6 +569,10 @@ pub struct Job {
     pub overwrite: bool,
     /// rclone filter rules, relative to the source folder.
     pub exclude: Vec<String>,
+    /// Filter rules for folders that could not be listed: left out of the
+    /// copy and of the check, which would fail on them like the preview.
+    #[serde(default)]
+    pub leave_out: Vec<String>,
     /// (source path, destination path) for files copied one by one.
     pub renamed: Vec<(String, String)>,
     pub skipped: Vec<(String, Group)>,
@@ -525,6 +600,12 @@ pub fn glob_escape(path: &str) -> String {
 /// Turns the preview and the decisions into the copy job.
 pub fn job(preview: &Preview, decisions: &Decisions) -> Job {
     let mut job = Job { overwrite: decisions.overwrite, bytes: preview.new_bytes, files: preview.new_files, ..Job::default() };
+    for summary in preview.groups.iter().filter(|g| g.group.is_unreadable()) {
+        for item in &summary.items {
+            job.leave_out.push(format!("- {}/**", glob_escape(&item.path)));
+            job.skipped.push((item.path.clone(), summary.group));
+        }
+    }
     for affected in &preview.affected {
         if affected.problems.is_empty() {
             // Only a different copy in the destination.
@@ -598,6 +679,11 @@ pub fn build(rclone: &Rclone, accounts: &Accounts, plan: &crate::run::RunPlan) -
     let dst_fs = accounts.fs(&dest.id, &plan.dest.folder).map_err(|_| PreviewError::Failed)?;
     let src_list = list(rclone, &src_fs).map_err(|e| PreviewError::Source(reach(&e.to_string())))?;
     let dst_list = list(rclone, &dst_fs).map_err(|e| PreviewError::Dest(reach(&e.to_string())))?;
+    // Without knowing what a destination folder holds, nothing is safe to
+    // put there.
+    if !dst_list.unreadable.is_empty() {
+        return Err(PreviewError::Dest(crate::run::Reach::Failed));
+    }
 
     let rules = match dest.kind {
         Kind::Local => Rules::local(),
@@ -728,10 +814,11 @@ mod tests {
                 file(&"x".repeat(251), 8, 8000),
             ],
             dirs: vec!["a:b".into()],
+            unreadable: vec![("Persönlicher Tresor".into(), Group::Vault)],
         };
         let dest = Listing {
             files: vec![file("Grün.txt", 10, 1000), file("Brief.txt", 20, 2001), file("Anders.txt", 41, 4000), file("Teil.part_", 7, 7000)],
-            dirs: Vec::new(),
+            ..Listing::default()
         };
         let preview = analyse(&source, &dest, &strict(), &["Verknüpfung".into()], Some(1_000));
         assert_eq!((preview.files, preview.bytes), (8, 126));
@@ -748,6 +835,11 @@ mod tests {
         assert_eq!(reserved.items.iter().map(|i| i.path.as_str()).collect::<Vec<_>>(), ["a:b/aux.txt"]);
         assert_eq!(group(Group::TooLong).unwrap().files, 1);
         assert_eq!(group(Group::Symlink).unwrap().items[0].path, "Verknüpfung");
+        let vault = group(Group::Vault).unwrap();
+        assert_eq!((vault.items[0].path.as_str(), vault.files), ("Persönlicher Tresor", 0), "content unknown");
+        let left = job(&preview, &Decisions::default());
+        assert_eq!(left.leave_out, ["- /Persönlicher Tresor/**"]);
+        assert!(left.skipped.contains(&("Persönlicher Tresor".to_owned(), Group::Vault)));
         let aux = preview.affected.iter().find(|a| a.path == "a:b/aux.txt").unwrap();
         assert_eq!(aux.replaced.as_deref(), Some("a：b/aux_.txt"));
         assert_eq!(aux.underscored.as_deref(), Some("a_b/aux_.txt"));
@@ -757,9 +849,9 @@ mod tests {
     fn turns_decisions_into_a_job() {
         let source = Listing {
             files: vec![file("Neu.txt", 30, 3000), file("Anders.txt", 40, 4000), file("a:b/aux.txt", 6, 6000), file("x?.txt", 2, 1), file(&"x".repeat(251), 8, 8000)],
-            dirs: Vec::new(),
+            ..Listing::default()
         };
-        let dest = Listing { files: vec![file("Anders.txt", 41, 4000)], dirs: Vec::new() };
+        let dest = Listing { files: vec![file("Anders.txt", 41, 4000)], ..Listing::default() };
         let preview = analyse(&source, &dest, &strict(), &[], None);
 
         let safe = job(&preview, &Decisions::default());
@@ -776,6 +868,20 @@ mod tests {
         assert!(bold.skipped.contains(&("a:b/aux.txt".to_owned(), Group::Reserved)));
         assert_eq!(bold.renamed, [("x?.txt".to_owned(), "x_.txt".to_owned())]);
         assert_eq!(bold.bytes, 30 + 40 + 2);
+    }
+
+    #[test]
+    fn knows_why_a_folder_could_not_be_listed() {
+        // As rclone 1.76 reports them (docs/content/onedrive.md).
+        assert_eq!(unreadable_kind("error listing: couldn't list files: invalidResourceId: ObjectHandle is Invalid"), Group::Vault);
+        assert_eq!(
+            unreadable_kind("couldn't list files: invalidRequest: The provided drive id appears to be malformed, or does not represent a valid drive."),
+            Group::SharedUnreadable
+        );
+        assert_eq!(unreadable_kind("failed to read directory entry: open /x: permission denied"), Group::Unreadable);
+        let line = r#"2026/12/23 12:00:00 ERROR : Gesperrt/Tief: failed to open directory "Gesperrt/Tief": open /x/Gesperrt/Tief: permission denied"#;
+        assert_eq!(unopened_dir(line).as_deref(), Some("Gesperrt/Tief"));
+        assert_eq!(unopened_dir("2026/12/23 12:00:00 ERROR : a.txt: Failed to copy: x"), None);
     }
 
     #[test]

@@ -6,7 +6,7 @@
   import { i18n, t } from "$lib/i18n/index.svelte";
   import { formatFileSize, formatNumber } from "$lib/format";
   import { choice } from "$lib/choose.svelte";
-  import { LEVELS, newName, preview, type Group } from "$lib/preview.svelte";
+  import { groupCount, LEVELS, newName, preview, type Group } from "$lib/preview.svelte";
   import { wizard } from "$lib/wizard.svelte";
 
   const SHOWN = 20;
@@ -79,11 +79,11 @@
 
     {#each view.groups as group (group.group)}
       <section class="card group" aria-labelledby={`group-${group.group}`}>
-        <h2 id={`group-${group.group}`}>{t(`preview.group.${group.group}.title`, { count: count(group.files) })}</h2>
+        <h2 id={`group-${group.group}`}>{t(`preview.group.${group.group}.title`, { count: count(groupCount(group)) })}</h2>
         <p class="text-secondary">{t(`preview.group.${group.group}.text`)}</p>
         {#if CHOICES[group.group]}
           <fieldset>
-            <legend class="visually-hidden">{t(`preview.group.${group.group}.title`, { count: count(group.files) })}</legend>
+            <legend class="visually-hidden">{t(`preview.group.${group.group}.title`, { count: count(groupCount(group)) })}</legend>
             {#each CHOICES[group.group]?.options ?? [] as option, index (option)}
               <label class="option">
                 <input

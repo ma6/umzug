@@ -384,8 +384,8 @@ den Speicherorten.
 `src-tauri/src/preview.rs`, nur lesend auf beiden Seiten:
 
 - `preview_build(run)` markiert die Quelle als Quelle, listet beide Seiten
-  rekursiv (`operations/list` als Job, damit große Laufwerke nicht ins
-  Zeitlimit laufen; fehlt der Zielordner, ist er leer) und fragt den
+  (`preview::list`: `operations/list` als Jobs, damit große Laufwerke nicht
+  ins Zeitlimit laufen; fehlt der Zielordner, ist er leer) und fragt den
   freien Platz (`operations/about`). Bei Nextcloud holt sie die
   Namensregeln aus den Capabilities (`nextcloud::describe` mit dem
   App-Passwort aus dem Schlüsselbund, `Accounts::nextcloud_credentials`);
@@ -393,6 +393,18 @@ den Speicherorten.
   einer Quelle auf dem Mac findet `symlinks`. Das Ergebnis liegt in
   `runs/<id>/preview.json`; die Oberfläche bekommt je Gruppe die ersten
   200 Einträge.
+- **Nicht lesbare Ordner:** `preview::list` listet zuerst die oberste
+  Ebene, dann jeden Ordner darin für sich. rclone listet an einem Ordner,
+  den es nicht lesen kann, vorbei, lässt aber den ganzen Job scheitern;
+  so bleibt der Rest. Ein gescheiterter Ordner kommt mit seiner Art in
+  `Listing::unreadable`: `vault` (OneDrive-Tresor, `invalidResourceId`),
+  `sharedUnreadable` (geteilter Ordner, „drive id … malformed“) oder
+  `unreadable`. Ein Ordner auf dem Mac ohne Leserecht erscheint bei rclone
+  leer, mit der Fehlerzeile „failed to open directory“; auch er zählt als
+  `unreadable`. Die Vorschau zeigt sie als Gruppen, `preview::job` legt
+  Filterregeln in `Job::leave_out` (`- /<Ordner>/**`), die Kopieren und
+  Prüfen anwenden, und führt sie unter „übersprungen“. Ein nicht lesbarer
+  Ordner im Ziel lässt die Vorschau scheitern (`dest.failed`).
 - **Vergleich:** Namen in NFC (`nfc`, `icu_normalizer` aus dem Baum).
   Gleich groß und höchstens eine Sekunde Unterschied im Datum heißt
   „schon da“. Eine umbenannte Datei gilt unter beiden möglichen neuen

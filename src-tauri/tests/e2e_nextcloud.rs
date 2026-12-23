@@ -596,3 +596,65 @@ fn each_level_of_checking_finds_a_spoiled_copy() {
         assert_eq!(spoiled, ["Ordner/Datei 3.bin"], "{level:?}");
     }
 }
+
+/// Puts a folder's permissions back when dropped, even if the test fails.
+struct Locked(std::path::PathBuf);
+
+impl Locked {
+    fn new(dir: std::path::PathBuf) -> Locked {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o000)).unwrap();
+        Locked(dir)
+    }
+}
+
+impl Drop for Locked {
+    fn drop(&mut self) {
+        use std::os::unix::fs::PermissionsExt;
+        let _ = std::fs::set_permissions(&self.0, std::fs::Permissions::from_mode(0o755));
+    }
+}
+
+/// A folder that cannot be listed (like the OneDrive vault) is named in
+/// the preview and the report, and the copy and the check go on without
+/// it.
+#[test]
+#[ignore = "braucht die Test-Nextcloud: test/nextcloud/setup.sh"]
+fn a_folder_that_cannot_be_read_is_left_out() {
+    use std::sync::atomic::AtomicBool;
+    use umzug_lib::preview::Group;
+    let nextcloud = Nextcloud::new(8081, "lucja");
+    let tmp = TempDir::new("e2e-gesperrt");
+    common::write_random(&tmp.0.join("quelle/b.txt"), 1000, 1_600_000_000);
+    common::write_random(&tmp.0.join("quelle/Offen/a.txt"), 2000, 1_600_000_000);
+    common::write_random(&tmp.0.join("quelle/Gesperrt/geheim.txt"), 3000, 1_600_000_000);
+    let locked = Locked::new(tmp.0.join("quelle/Gesperrt"));
+
+    let store = Arc::new(Keychain::new(TEST_SERVICE));
+    let mut cleanup = Cleanup { store, ids: Vec::new(), nextcloud: &nextcloud, folder: common::unique("e2e-gesperrt") };
+    let run = copy_run(&tmp, &nextcloud, &mut cleanup);
+    let preview: umzug_lib::preview::Preview = run.runs.read(&run.id, "preview.json").unwrap_or_else(|_| {
+        let plan = run.runs.read(&run.id, "plan.json").unwrap();
+        umzug_lib::preview::build(&run.rclone, &run.accounts, &plan).unwrap()
+    });
+    let unreadable = preview.groups.iter().find(|g| g.group == Group::Unreadable).expect("the locked folder is named");
+    assert_eq!(unreadable.items.iter().map(|i| i.path.as_str()).collect::<Vec<_>>(), ["Gesperrt"]);
+    assert_eq!(preview.files, 2);
+
+    let ended = umzug_lib::run::go(&run.rclone, &run.accounts, &run.runs, &run.id, &AtomicBool::new(false), &quick(), &mut |_| {}).unwrap();
+    let umzug_lib::run::Ended::Done { failures, verified } = ended else { panic!("not done") };
+    assert!(failures.is_empty(), "{failures:?}");
+    assert_eq!((verified.summary.same, verified.summary.missing), (2, 0), "{:?}", verified.summary);
+    let (files, _) = listing(&run.rclone, &run.dst_fs);
+    assert_eq!(files.keys().collect::<Vec<_>>(), ["Offen/a.txt", "b.txt"]);
+
+    use umzug_lib::report::{self, Lang, Status};
+    let written = report::write(&run.runs, &run.accounts, run.rclone.redactor(), &run.id, Lang::De).unwrap();
+    let skipped: Vec<_> = written.lines.iter().filter(|l| l.status == Status::Skipped).collect();
+    assert_eq!(skipped.len(), 1);
+    assert_eq!(skipped[0].source, "Gesperrt");
+    assert!(skipped[0].advice.contains("Quelle öffnen"), "{}", skipped[0].advice);
+
+    drop(locked);
+    assert_eq!(std::fs::read(tmp.0.join("quelle/Gesperrt/geheim.txt")).unwrap().len(), 3000, "the source is untouched");
+}
