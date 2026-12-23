@@ -33,7 +33,8 @@ email, calendars and photo libraries.
 
 ## Status
 
-Version 0.1.0 is in the works. What comes next is in the
+Version 0.1.0 is the first release. It covers the main route
+OneDrive → Nextcloud and folders on your Mac. What comes next is in the
 [issues](https://github.com/ma6/umzug/issues).
 
 ## Requirements
@@ -49,7 +50,7 @@ Windows, Linux and Intel Macs are planned.
 
 | Provider | As source | As destination |
 |---|---|---|
-| OneDrive (personal Microsoft account) | in the works | planned next |
+| OneDrive (personal Microsoft account) | available | planned next |
 | Nextcloud (your own server or a provider) | planned next | available |
 | A folder on your Mac | available | available |
 
@@ -174,6 +175,27 @@ replaces the old app password.
 - At some providers (Hetzner Storage Share, MagentaCLOUD) you cannot change
   the limits for large files and long uploads. Umzug says so under the
   account and checks before copying whether everything fits.
+
+#### If you run your own Nextcloud
+
+For whoever looks after the server. Umzug uploads through rclone, in
+parts of 10 MiB; smaller files go in one piece. With these settings,
+large moves go through:
+
+- **Web server or proxy:** it must accept requests of at least 10 MiB,
+  better more. For example nginx `client_max_body_size 512M;`, Apache
+  `LimitRequestBody 0`. Raise read timeouts too, for example nginx
+  `proxy_read_timeout 3600s;`: putting a large file together at the end
+  takes a while.
+- **PHP:** `upload_max_filesize` and `post_max_size` at least `16M`,
+  `max_execution_time` and `max_input_time` generous, for example `3600`.
+- **File names:** the file system must allow names of 255 bytes. Rules for
+  forbidden names and characters (Nextcloud 30 and newer) Umzug reads by
+  itself and shows in the preview.
+
+If something does not fit, only the files concerned fail. The report lists
+them with the reason; after changing the setting, start the move again and
+Umzug copies only what is missing.
 
 ### Choose what goes where
 
@@ -346,6 +368,21 @@ leaves out in the preview and the report, with what to do:
 **Which languages?** Umzug is in English and German. It follows your
 system language and light or dark mode, unless you choose otherwise under
 **Settings → Appearance**.
+
+## Limits
+
+- One move at a time, in one direction. What changes in the source later
+  comes along only when you start the move again; files already there are
+  skipped.
+- Not copied: sharing settings, version history, the bin, symbolic links
+  and names over 250 bytes (the preview lists them). Empty folders are
+  copied.
+- Files larger than your destination allows, or that no longer fit, fail;
+  the report lists them.
+- Only personal Microsoft accounts, only Macs with Apple Silicon.
+- OneDrive has so far been tested with recorded answers from Microsoft,
+  not yet in many real moves. Your OneDrive is only read, so nothing there
+  can be lost; check the report at the end.
 
 ## Build from source
 

@@ -204,7 +204,7 @@ download=true`, damit umbenannte Dateien ihr Gegenstück finden.
   Kontingent (`quota-available-bytes`).
 - Chunking von rclone (`nextcloud_chunk_size`, Standard 10 MiB) bleibt an;
   Änderungsdatum erhält rclone über `X-OC-Mtime`.
-- **Eigener Server:** Was einzustellen ist, steht in der README (Proxy
+- **Eigener Server:** Was einzustellen ist, steht in der README unter „If you run your own Nextcloud“ (Proxy
   `client_max_body_size` ≥ Chunk-Größe, PHP-Timeouts, Dateisystem mit
   255-Byte-Namen).
 - **Anbieter** (z. B. Hetzner Storage Share, IONOS, Magenta): Dort lässt
