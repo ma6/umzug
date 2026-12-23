@@ -61,9 +61,22 @@ eins, das auf dem Mac installiert ist.
   `src-tauri/binaries/rclone-aarch64-apple-darwin` (nicht im Git; Tauri
   hängt das Ziel-Triple an `bundle.externalBin` an). `beforeDevCommand` und
   `beforeBuildCommand` rufen es auf; es baut nur neu, wenn `go.mod`,
-  `go.sum` oder `main.go` neuer sind. `--verify` prüft Version, Plattform,
+  `go.sum`, `main.go` oder ein Patch neuer sind. `--verify` prüft Version, Plattform,
   Backends und dass die rc-Befehle da sind, die Umzug braucht (startet dazu
   kurz `rclone rcd` auf `127.0.0.1`, ohne Konten).
+- **Patches:** `sidecar/rclone/patches/*.patch` sind Fehlerbehebungen,
+  die rclone selbst noch nicht hat. `build-rclone.sh` kopiert das
+  rclone-Modul aus dem Go-Modul-Cache in einen temporären Ordner, wendet
+  jeden Patch an (`patch -p1`) und baut mit einer temporären `-modfile`
+  (`go.mod` plus `replace` auf die Kopie). `go.mod` und `go.sum` im Repo
+  bleiben unverändert, die Version heißt weiter `v<version>-umzug`. Passt
+  ein Patch nach einem rclone-Update nicht mehr, bricht der Bau ab: Ist der
+  Fehler in rclone behoben, den Patch löschen, sonst neu erzeugen. Jeder
+  Patch hat einen Test in `src-tauri/tests/rclone_daemon.rs`.
+  - `oauth-second-request.patch` (#37): Der Anmelde-Server beantwortet
+    jede Rückkehr des Browsers mit der Seite und bleibt danach noch
+    2 Sekunden offen. Ohne ihn zeigt Brave nach der OneDrive-Anmeldung
+    „refused to connect“.
 - **Signatur:** Tauri signiert den Sidecar beim Bundle mit derselben
   Identität und dem Hardened Runtime wie die App. `scripts/release.sh`
   prüft danach Signatur, Team-ID und Version von `Contents/MacOS/rclone`.

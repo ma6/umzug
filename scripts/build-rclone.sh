@@ -21,11 +21,34 @@ command -v go >/dev/null 2>&1 || fail "Go fehlt. Installiere es mit: brew instal
 # rclone calls builds from source "-DEV"; ours says what it is instead.
 want="$(cd "$SRC" && go list -m -f '{{.Version}}' github.com/rclone/rclone)-umzug"
 
-if [[ ! -x "$OUT" || "$SRC/go.mod" -nt "$OUT" || "$SRC/go.sum" -nt "$OUT" || "$SRC/main.go" -nt "$OUT" ]]; then
+stale=0
+[[ ! -x "$OUT" || "$SRC/go.mod" -nt "$OUT" || "$SRC/go.sum" -nt "$OUT" || "$SRC/main.go" -nt "$OUT" ]] && stale=1
+for p in "$SRC"/patches/*.patch; do
+  [[ -e "$p" && "$p" -nt "$OUT" ]] && stale=1
+done
+
+if [[ "$stale" == 1 ]]; then
   echo "rclone bauen …"
   mkdir -p "$(dirname "$OUT")"
+  # Fixes rclone lacks yet (sidecar/rclone/patches, see docs/build.md) go
+  # onto a copy of the module; go.mod and go.sum stay as they are.
+  work="$(mktemp -d)"
+  trap 'chmod -R u+w "$work" 2>/dev/null; rm -rf "$work"' EXIT
+  (cd "$SRC" && go mod download github.com/rclone/rclone)
+  module="$(cd "$SRC" && go list -m -f '{{.Dir}}' github.com/rclone/rclone)"
+  cp -R "$module" "$work/rclone"
+  chmod -R u+w "$work/rclone"
+  for p in "$SRC"/patches/*.patch; do
+    [[ -e "$p" ]] || continue
+    patch -s -t -p1 -d "$work/rclone" --forward <"$p" ||
+      fail "Patch $(basename "$p") passt nicht mehr zu rclone. Ist es dort behoben? Dann den Patch löschen, siehe docs/build.md."
+    echo "Patch angewendet: $(basename "$p")"
+  done
+  cp "$SRC/go.mod" "$work/build.mod"
+  cp "$SRC/go.sum" "$work/build.sum"
+  echo "replace github.com/rclone/rclone => $work/rclone" >>"$work/build.mod"
   (cd "$SRC" && CGO_ENABLED=0 GOOS=darwin GOARCH=arm64 GOFLAGS=-mod=readonly \
-    go build -trimpath -buildvcs=false -ldflags "-s -w -X github.com/rclone/rclone/fs.VersionSuffix=umzug" -o "$OUT" .)
+    go build -modfile="$work/build.mod" -trimpath -buildvcs=false -ldflags "-s -w -X github.com/rclone/rclone/fs.VersionSuffix=umzug" -o "$OUT" .)
 fi
 
 [[ "${1:-}" == "--verify" ]] || exit 0

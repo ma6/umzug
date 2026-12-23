@@ -191,6 +191,7 @@ fn a_login_waits_for_the_browser_and_can_be_cancelled() {
     use std::sync::atomic::{AtomicBool, Ordering};
     use std::sync::Arc;
     use umzug_lib::rclone::login::{self, LoginError, LOGIN_REMOTE};
+    let _port = PORT_53682.lock().unwrap_or_else(|e| e.into_inner());
     let base = TempDir::new("login");
     let rclone = Arc::new(Rclone::start(&sidecar(), &base.0).unwrap());
     let cancel = Arc::new(AtomicBool::new(false));
@@ -215,6 +216,57 @@ fn a_login_waits_for_the_browser_and_can_be_cancelled() {
     let never = AtomicBool::new(false);
     let late = login::run(&rclone, &umzug_lib::onedrive::login_spec("en"), &never, Duration::from_millis(600), &mut |_| {});
     assert_eq!(late.err(), Some(LoginError::Expired));
+}
+
+/// rclone's sign-in page has one fixed port: one login test at a time.
+static PORT_53682: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+/// A GET to rclone's sign-in page on this Mac; the whole answer, or "" if
+/// rclone closed the connection without one.
+fn callback(path: &str) -> String {
+    use std::io::{Read, Write};
+    let mut stream = std::net::TcpStream::connect("127.0.0.1:53682").unwrap();
+    stream.set_read_timeout(Some(Duration::from_secs(20))).unwrap();
+    write!(stream, "GET {path} HTTP/1.1\r\nHost: localhost:53682\r\nConnection: close\r\n\r\n").unwrap();
+    let mut answer = String::new();
+    let _ = stream.read_to_string(&mut answer);
+    answer
+}
+
+#[test]
+fn a_browser_that_comes_back_more_than_once_gets_the_page_each_time() {
+    // Brave sends Microsoft's way back twice at once. Unpatched, rclone
+    // closes its page within milliseconds of the first and drops or
+    // refuses the rest (#37). With a made-up code: no account, Microsoft
+    // just refuses it.
+    use std::sync::atomic::AtomicBool;
+    use umzug_lib::rclone::login;
+    let _port = PORT_53682.lock().unwrap_or_else(|e| e.into_inner());
+    let base = TempDir::new("login-twice");
+    let rclone = Rclone::start(&sidecar(), &base.0).unwrap();
+    let never = AtomicBool::new(false);
+    let mut answers = Vec::new();
+    let result = login::run(&rclone, &umzug_lib::onedrive::login_spec("de"), &never, Duration::from_secs(30), &mut |page| {
+        let state = page.split("state=").nth(1).unwrap().to_owned();
+        let path = format!("/?code=made-up&state={state}");
+        let all: Vec<_> = (0..3).map(|_| { let p = path.clone(); std::thread::spawn(move || callback(&p)) }).collect();
+        answers = all.into_iter().map(|t| t.join().unwrap()).collect();
+        // And one a moment later, when rclone already has the code.
+        std::thread::sleep(Duration::from_millis(300));
+        answers.push(callback(&path));
+    });
+    assert!(result.is_err(), "a made-up code cannot sign in");
+    assert_eq!(answers.len(), 4);
+    for answer in &answers {
+        assert!(answer.starts_with("HTTP/1.1 200"), "no page: {answer:?}");
+        assert!(answer.contains("Angemeldet"), "{answer}");
+    }
+    // Then rclone lets the port go again, for the next login.
+    let until = std::time::Instant::now() + Duration::from_secs(10);
+    while std::net::TcpStream::connect("127.0.0.1:53682").is_ok() {
+        assert!(std::time::Instant::now() < until, "rclone keeps port 53682");
+        std::thread::sleep(Duration::from_millis(200));
+    }
 }
 
 #[test]

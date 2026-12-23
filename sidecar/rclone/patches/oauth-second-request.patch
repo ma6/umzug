@@ -1,0 +1,67 @@
+Keep rclone's OAuth callback server answering when the browser comes back
+more than once (rclone 1.76.1, lib/oauthutil). Brave sends the callback
+twice; rclone answered one and dropped or refused the other, so the
+browser showed an error page. Umzug issue #37.
+
+--- a/lib/oauthutil/oauthutil.go
++++ b/lib/oauthutil/oauthutil.go
+@@ -1109,6 +1109,9 @@
+ 	authURL     string
+ 	server      *http.Server
+ 	result      chan *AuthResult
++	mu          sync.Mutex // guards answered and stopped
++	answered    bool       // a result went to the channel
++	stopped     bool       // the channel is closed
+ }
+ 
+ // newAuthServer makes the webserver for collecting auth
+@@ -1139,7 +1142,15 @@
+ 		if err := t.Execute(w, res); err != nil {
+ 			fs.Debugf(nil, "Could not execute template for web response.")
+ 		}
+-		s.result <- res
++		// A browser may come back more than once (Brave sends the
++		// callback twice at once). Only the first result counts; later
++		// ones get the same page and must not block or panic.
++		s.mu.Lock()
++		if !s.answered && !s.stopped {
++			s.answered = true
++			s.result <- res
++		}
++		s.mu.Unlock()
+ 	}
+ 
+ 	// Parse the form parameters and save them
+@@ -1231,9 +1242,28 @@
+ // Stop the auth server by closing its socket
+ func (s *authServer) Stop() {
+ 	fs.Debugf(nil, "Closing auth server")
++	s.mu.Lock()
++	s.stopped = true
+ 	close(s.result)
+-	_ = s.listener.Close()
+-
+-	// close the server
+-	_ = s.server.Close()
++	answered := s.answered
++	s.mu.Unlock()
++
++	closeServer := func() {
++		_ = s.listener.Close()
++		_ = s.server.Close()
++	}
++	if !answered {
++		closeServer()
++		return
++	}
++	// The browser came back: keep answering a little longer, so a second
++	// request of the same browser gets the page instead of an error.
++	go func() {
++		time.Sleep(authServerLinger)
++		closeServer()
++	}()
+ }
++
++// authServerLinger is how long the auth server keeps answering after the
++// browser came back.
++const authServerLinger = 2 * time.Second
