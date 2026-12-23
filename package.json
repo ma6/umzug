@@ -1,6 +1,6 @@
 {
   "name": "umzug",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Copy all your files one to one from one cloud storage provider to another.",
   "type": "module",
   "scripts": {
