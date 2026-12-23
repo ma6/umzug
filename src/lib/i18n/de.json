@@ -337,7 +337,8 @@
       "account": "Ein Speicherort dieses Umzugs fehlt. Verbinde ihn unter „Deine Speicherorte“ neu und starte dann noch einmal.",
       "missingJob": "Deine Entscheidungen aus der Vorschau fehlen. Geh zurück zur Vorschau und starte von dort.",
       "unavailable": "Umzug ist noch nicht bereit. Warte einen Moment und versuch es noch einmal.",
-      "failed": "Das Kopieren hat nicht geklappt. Versuch es noch einmal mit „Weitermachen“."
+      "failed": "Das Kopieren hat nicht geklappt. Versuch es noch einmal mit „Weitermachen“.",
+      "interrupted": "Das Kopieren wurde mehrmals unterbrochen. Mach mit „Weitermachen“ weiter. Passiert es wieder, starte deinen Mac neu und versuch es dann noch einmal."
     },
     "verifying": "Umzug prüft jetzt, ob jede Datei richtig angekommen ist.",
     "reading": "{count} von {total} Dateien gelesen",
@@ -364,5 +365,16 @@
     "minutes_one": "1 Minute",
     "hours": "{count} Stunden",
     "hours_one": "1 Stunde"
+  },
+  "resume": {
+    "title": "Umzug weitermachen",
+    "interrupted": "Dein Umzug von {from} nach {to} wurde unterbrochen, zum Beispiel weil Umzug beendet wurde oder dein Mac neu gestartet ist.",
+    "paused": "Dein Umzug von {from} nach {to} ist pausiert.",
+    "copied": "Schon kopiert: {bytes} von {total}.",
+    "verifying": "Kopiert ist alles. Es fehlt noch die Prüfung.",
+    "nothingTwice": "Was schon kopiert ist, wird nicht noch einmal übertragen.",
+    "goOn": "Weitermachen",
+    "later": "Später",
+    "unknownPlace": "einem Speicherort, der nicht mehr verbunden ist"
   }
 }

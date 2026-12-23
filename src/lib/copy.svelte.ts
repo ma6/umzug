@@ -34,7 +34,7 @@ export type Summary = {
 type CopyEnd = { run: string; paused: boolean; failures: Failure[]; verified: Summary | null; error: string | null };
 type CopyStatus = { run: string; progress: Progress | null };
 
-const ERRORS = ["busy", "account", "missingJob", "unavailable"] as const;
+const ERRORS = ["busy", "account", "missingJob", "unavailable", "interrupted"] as const;
 const VERIFY_ERRORS = ["account", "unreachable"] as const;
 
 export function copyErrorText(error: unknown): string {

@@ -16,6 +16,7 @@
   import CopyStep from "$lib/components/CopyStep.svelte";
   import StepList from "$lib/components/StepList.svelte";
   import { wizard } from "$lib/wizard.svelte";
+  import { resume } from "$lib/resume.svelte";
 
   function openSettings() {
     void invoke("open_settings", { title: t("settings.title") });
@@ -42,6 +43,8 @@
       listen(UPDATE_FOUND, () => void updater.check(true)),
       listen(UPDATE_INSTALL, () => void installFromSettings()),
     ];
+    // A move that stopped before its end is offered on the start screen.
+    void resume.check();
     // Once, quietly, and never in development builds.
     void loadSettings().then(() => {
       if (settings.checkForUpdates && !import.meta.env.DEV) void updater.check(true);

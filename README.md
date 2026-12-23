@@ -211,6 +211,10 @@ on and connected to the internet.
 - **Pause** stops copying. **Continue Copying** goes on where it stopped:
   files that are already there are not copied again. Only a file that was
   in the middle of being copied starts again from the beginning.
+- The same holds when the move is cut off: Umzug was quit or crashed, your
+  Mac restarted or went to sleep. The next time you open Umzug, it offers
+  to **Continue** the move. A check that was cut off reads only the files
+  it has not read yet.
 - If the connection drops, Umzug waits and tries again by itself.
 - Files in the destination are never replaced unless you chose
   **overwrite** in the preview.

@@ -12,6 +12,7 @@
   import { onedrive } from "$lib/onedrive.svelte";
   import NextcloudConnect from "./NextcloudConnect.svelte";
   import OneDriveConnect from "./OneDriveConnect.svelte";
+  import ResumeCard from "./ResumeCard.svelte";
   import { wizard } from "$lib/wizard.svelte";
 
   onMount(() => {
@@ -37,6 +38,8 @@
 <section class="places" aria-labelledby="places-title">
   <h1 id="places-title">{t("places.title")}</h1>
   <p class="text-secondary">{t("places.intro")}</p>
+
+  <ResumeCard />
 
   {#if places.loaded && places.list.length === 0 && !places.error}
     <p>{t("places.empty")}</p>

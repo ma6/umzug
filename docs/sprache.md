@@ -130,3 +130,4 @@ auftauchen.
 | Prüfsumme | checksum | Fingerabdruck des Inhalts einer Datei |
 | Bericht | report | Ergebnis eines Laufs: kopiert, übersprungen, fehlgeschlagen |
 | Fortsetzen | resume | einen unterbrochenen Lauf weiterführen, ohne Kopiertes erneut zu übertragen |
+| unterbrochen | interrupted | ein Umzug, der vor dem Ende stehen blieb, ohne dass die Person pausiert hat: Umzug beendet oder abgestürzt, Mac neu gestartet; beim nächsten Start „Weitermachen“ anbieten, nie „abgebrochen“ oder „Absturz“ |

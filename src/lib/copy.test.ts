@@ -38,6 +38,7 @@ describe("copyErrorText", () => {
     expect(copyErrorText("socket closed")).toBe(copyErrorText("failed"));
     expect(copyErrorText("verify.unreachable")).not.toBe(copyErrorText("unreachable"));
     expect(copyErrorText("verify.whatever")).toBe(copyErrorText("verify.failed"));
+    expect(copyErrorText("interrupted")).not.toBe(copyErrorText("failed"));
   });
 });
 

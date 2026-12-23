@@ -337,7 +337,8 @@
       "account": "A location of this move is missing. Connect it again under “Locations” and start again.",
       "missingJob": "Your choices from the preview are missing. Go back to the preview and start from there.",
       "unavailable": "Umzug is not ready yet. Wait a moment and try again.",
-      "failed": "Copying did not work. Try again with “Continue Copying”."
+      "failed": "Copying did not work. Try again with “Continue Copying”.",
+      "interrupted": "Copying was interrupted several times. Click “Continue Copying” to go on. If it happens again, restart your Mac and then try again."
     },
     "verifying": "Umzug is now checking that each file arrived correctly.",
     "reading": "{count} of {total} files read",
@@ -364,5 +365,16 @@
     "minutes_one": "1 minute",
     "hours": "{count} hours",
     "hours_one": "1 hour"
+  },
+  "resume": {
+    "title": "Continue your move",
+    "interrupted": "Your move from {from} to {to} was interrupted, for example because Umzug was quit or your Mac restarted.",
+    "paused": "Your move from {from} to {to} is paused.",
+    "copied": "Copied so far: {bytes} of {total}.",
+    "verifying": "Everything is copied. Only the check is left.",
+    "nothingTwice": "What is copied already is not transferred again.",
+    "goOn": "Continue",
+    "later": "Later",
+    "unknownPlace": "a place that is no longer connected"
   }
 }
