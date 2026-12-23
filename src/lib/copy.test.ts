@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { copyErrorText, share, timeLeft, type Progress } from "./copy.svelte";
+import { copyErrorText, share, timeLeft, verifiedText, type Progress, type Summary } from "./copy.svelte";
 
 const progress: Progress = {
   phase: "copying",
@@ -36,5 +36,15 @@ describe("copyErrorText", () => {
   it("never shows a raw message", () => {
     expect(copyErrorText("busy")).not.toBe(copyErrorText("failed"));
     expect(copyErrorText("socket closed")).toBe(copyErrorText("failed"));
+    expect(copyErrorText("verify.unreachable")).not.toBe(copyErrorText("unreachable"));
+    expect(copyErrorText("verify.whatever")).toBe(copyErrorText("verify.failed"));
+  });
+});
+
+describe("verifiedText", () => {
+  const summary: Summary = { level: "thorough", hash: "sha1", same: 3, differs: 0, missing: 0, skipped: 1, failed: 0, sizeOnly: 0 };
+  it("names the level, or the problems first", () => {
+    expect(verifiedText(summary)).not.toBe(verifiedText({ ...summary, level: "quick" }));
+    expect(verifiedText({ ...summary, differs: 1 })).toBe(verifiedText({ ...summary, missing: 1, level: "bytes" }));
   });
 });

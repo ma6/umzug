@@ -8,6 +8,7 @@ pub mod preview;
 pub mod rclone;
 pub mod run;
 pub mod secrets;
+pub mod verify;
 
 use std::sync::{Arc, Mutex};
 use tauri::{AppHandle, Manager, RunEvent, State, WebviewUrl, WebviewWindowBuilder};
@@ -573,6 +574,8 @@ struct CopyEnd {
     run: String,
     paused: bool,
     failures: Vec<copy::Failure>,
+    /// What the check found, when it ran to the end.
+    verified: Option<verify::Summary>,
     error: Option<String>,
 }
 
@@ -609,15 +612,32 @@ async fn copy_start(
             }
             let _ = app.emit(COPY_PROGRESS, progress);
         });
+
+        let mut progress = |progress: &copy::Progress| {
+            if let Some(active) = app.state::<CopyState>().0.lock().expect("copy lock").as_mut() {
+                active.2 = Some(progress.clone());
+            }
+            let _ = app.emit(COPY_PROGRESS, progress);
+        };
         let end = match result {
+            Ok(outcome) if outcome.paused => CopyEnd { run, paused: true, failures: outcome.failures, verified: None, error: None },
             Ok(outcome) => {
-                let kept = if outcome.paused { Ok(()) } else { runs.write(&run, "copied.json", &outcome) };
-                if let Err(e) = kept {
+                if let Err(e) = runs.write(&run, "copied.json", &outcome) {
                     eprintln!("copied: {e}");
                 }
-                CopyEnd { run, paused: outcome.paused, failures: outcome.failures, error: None }
+                // Then each file is checked, at the level chosen in the preview.
+                match verify::run(&rclone, &accounts, &runs, &run, &stop, &mut progress) {
+                    Ok(None) => CopyEnd { run, paused: true, failures: outcome.failures, verified: None, error: None },
+                    Ok(Some(verified)) => {
+                        if let Err(e) = runs.write(&run, "verified.json", &verified) {
+                            eprintln!("verified: {e}");
+                        }
+                        CopyEnd { run, paused: false, failures: outcome.failures, verified: Some(verified.summary), error: None }
+                    }
+                    Err(error) => CopyEnd { run, paused: false, failures: outcome.failures, verified: None, error: Some(format!("verify.{}", key(error))) },
+                }
             }
-            Err(error) => CopyEnd { run, paused: false, failures: Vec::new(), error: Some(key(error)) },
+            Err(error) => CopyEnd { run, paused: false, failures: Vec::new(), verified: None, error: Some(key(error)) },
         };
         if let Err(e) = accounts.sync_tokens(&rclone) {
             eprintln!("tokens: {e}");

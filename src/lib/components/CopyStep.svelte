@@ -5,7 +5,7 @@
   import { i18n, t } from "$lib/i18n/index.svelte";
   import { formatFileSize, formatNumber, formatPercent } from "$lib/format";
   import { choice } from "$lib/choose.svelte";
-  import { copying, share, timeLeft } from "$lib/copy.svelte";
+  import { copying, problems, share, timeLeft, verifiedText } from "$lib/copy.svelte";
   import { wizard } from "$lib/wizard.svelte";
 
   const SHOWN = 20;
@@ -36,11 +36,18 @@
       {#if progress}
         <progress max="1" value={share(progress)} aria-label={t("copy.title")} aria-valuetext={formatPercent(share(progress), i18n.locale)}></progress>
         <p class="copy__big">{formatPercent(share(progress), i18n.locale)}</p>
-        <p>
-          {t("copy.files", { count: count(progress.files), total: count(progress.totalFiles) })} ·
-          {t("copy.bytes", { bytes: size(progress.bytes), total: size(progress.totalBytes) })}
-        </p>
-        {#if running && progress.phase !== "waiting"}
+        {#if progress.phase === "verifying"}
+          <p>{t("copy.verifying")}</p>
+          {#if progress.totalFiles > 0}
+            <p class="text-secondary">{t("copy.reading", { count: count(progress.files), total: count(progress.totalFiles) })}</p>
+          {/if}
+        {:else}
+          <p>
+            {t("copy.files", { count: count(progress.files), total: count(progress.totalFiles) })} ·
+            {t("copy.bytes", { bytes: size(progress.bytes), total: size(progress.totalBytes) })}
+          </p>
+        {/if}
+        {#if running && progress.phase !== "waiting" && progress.phase !== "verifying"}
           <p class="text-secondary">
             {#if progress.speed > 0}{t("copy.speed", { speed: size(progress.speed) })}{/if}
             {#if progress.eta !== null} · {t("copy.eta", { time: timeLeft(progress.eta) })}{/if}
@@ -62,6 +69,9 @@
           <p>{t("copy.paused")}</p>
         {:else if copying.status === "done"}
           <p class="copy__big">{copying.failures.length > 0 ? t("copy.doneFailed", { count: count(copying.failures.length) }) : t("copy.done")}</p>
+          {#if copying.verified}
+            <p class={problems(copying.verified) > 0 ? "copy__error" : ""}>{verifiedText(copying.verified)}</p>
+          {/if}
         {/if}
       </div>
       {#if running}

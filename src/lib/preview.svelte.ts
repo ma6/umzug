@@ -21,10 +21,13 @@ export type PreviewView = {
   free: number | null;
   groups: GroupSummary[];
 };
-export type Decisions = { overwrite: boolean; forbidden: Fix; reserved: Fix };
+export type Level = "quick" | "thorough" | "bytes";
+export type Decisions = { overwrite: boolean; forbidden: Fix; reserved: Fix; verify: Level };
 export type JobView = { bytes: number; renamed: number; skipped: number; fits: boolean };
 
-export const DEFAULT_DECISIONS: Decisions = { overwrite: false, forbidden: "replace", reserved: "underscore" };
+export const DEFAULT_DECISIONS: Decisions = { overwrite: false, forbidden: "replace", reserved: "underscore", verify: "thorough" };
+/** Recommended first. */
+export const LEVELS: Level[] = ["thorough", "quick", "bytes"];
 
 const REACH = ["notFound", "denied", "unreachable", "unavailable"] as const;
 

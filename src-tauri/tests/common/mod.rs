@@ -117,6 +117,21 @@ impl Nextcloud {
         writeln!(curl.stdin.take().unwrap(), "user = \"{}:{}\"", self.user, self.pass).unwrap();
         let _ = curl.wait();
     }
+
+    /// Replaces the file at `path` with `content` by plain WebDAV, past
+    /// rclone: only to spoil a copy in a test folder. Test data only.
+    pub fn spoil(&self, path: &str, content: &Path) {
+        assert!(!path.is_empty() && !path.contains(".."), "refusing to write {path:?}");
+        let mut curl = Command::new("/usr/bin/curl")
+            .args(["-s", "-f", "-o", "/dev/null", "-K", "-", "-T"])
+            .arg(content)
+            .arg(format!("{}/{}", self.url, path.replace('%', "%25").replace(' ', "%20")))
+            .stdin(Stdio::piped())
+            .spawn()
+            .unwrap();
+        writeln!(curl.stdin.take().unwrap(), "user = \"{}:{}\"", self.user, self.pass).unwrap();
+        assert!(curl.wait().unwrap().success(), "spoiling {path} failed");
+    }
 }
 
 /// Runs scripts/make-fixtures.sh into `dir`, which must not exist yet.

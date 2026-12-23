@@ -120,6 +120,12 @@ Drei Stufen, wählbar, mit Empfehlung in der App:
 | Nextcloud → Nextcloud | SHA1 oder MD5, wenn beide Seiten sie für die Datei kennen (Nextcloud hat sie nicht immer); sonst Prüfsumme durch Laden des Ziels, verglichen mit der Quelle |
 | Nextcloud → OneDrive | QuickXorHash der Quelle durch Laden aus Nextcloud, verglichen mit dem Wert, den OneDrive nach dem Upload speichert |
 
+Umgesetzt in #12 (`verify.rs`) mit zwei Abweichungen: Ohne gemeinsame Art
+nimmt „Gründlich“ die Art der Quelle und liest das Ziel (bei Nextcloud →
+OneDrive also SHA1, OneDrive wird gelesen; gleicher Datenverkehr). „Byte für
+Byte“ vergleicht MD5 beider ganz gelesenen Seiten statt `check
+download=true`, damit umbenannte Dateien ihr Gegenstück finden.
+
 ### OneDrive anmelden
 
 - Nur private Microsoft-Konten. Wer sich mit einem Firmenkonto anmeldet,

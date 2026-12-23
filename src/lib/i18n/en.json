@@ -299,7 +299,14 @@
       "unavailable": "Umzug is not ready yet. Wait a moment and look again.",
       "failed": "The preview did not work. Look again."
     },
-    "showItems": "Show affected files"
+    "showItems": "Show affected files",
+    "verify": {
+      "title": "How thoroughly to check?",
+      "text": "After copying, Umzug compares each file in the destination with the original.",
+      "thorough": "Thorough: size and checksum. Takes longer when the destination has to be read for it",
+      "quick": "Quick: size and date. Good when you start a move again",
+      "bytes": "Byte for byte: reads both sides in full. Takes longest"
+    }
   },
   "copy": {
     "title": "Copy",
@@ -329,6 +336,24 @@
       "missingJob": "Your choices from the preview are missing. Go back to the preview and start from there.",
       "unavailable": "Umzug is not ready yet. Wait a moment and try again.",
       "failed": "Copying did not work. Try again with “Continue Copying”."
+    },
+    "verifying": "Umzug is now checking that each file arrived correctly.",
+    "reading": "{count} of {total} files read",
+    "reading_one": "1 of {total} files read",
+    "verified": {
+      "quick": "Checked: {count} files have the same size and date in the destination.",
+      "quick_one": "Checked: 1 file has the same size and date in the destination.",
+      "thorough": "Checked: {count} files are the same in the destination, compared by checksum.",
+      "thorough_one": "Checked: 1 file is the same in the destination, compared by checksum.",
+      "bytes": "Checked: {count} files are the same in the destination, byte for byte.",
+      "bytes_one": "Checked: 1 file is the same in the destination, byte for byte.",
+      "problems": "{count} files are not right in the destination. The report says which. Start the move again and Umzug copies what is missing.",
+      "problems_one": "1 file is not right in the destination. The report says which. Start the move again and Umzug copies what is missing."
+    },
+    "verifyError": {
+      "account": "The check could not start: a location is missing. Connect it again, then go on with “Continue Copying”.",
+      "unreachable": "The check stopped: a location does not answer. Check your internet connection, then go on with “Continue Copying”.",
+      "failed": "The check did not work. Go on with “Continue Copying” to try again."
     }
   },
   "time": {

@@ -299,7 +299,14 @@
       "unavailable": "Umzug ist noch nicht bereit. Warte einen Moment und schau noch einmal.",
       "failed": "Die Vorschau hat nicht geklappt. Schau noch einmal."
     },
-    "showItems": "Betroffene Dateien zeigen"
+    "showItems": "Betroffene Dateien zeigen",
+    "verify": {
+      "title": "Wie gründlich prüfen?",
+      "text": "Nach dem Kopieren vergleicht Umzug jede Datei im Ziel mit dem Original.",
+      "thorough": "Gründlich: Größe und Prüfsumme. Dauert länger, wenn das Ziel dafür gelesen werden muss",
+      "quick": "Schnell: Größe und Datum. Gut, wenn du einen Umzug noch einmal startest",
+      "bytes": "Byte für Byte: liest beide Seiten ganz. Dauert am längsten"
+    }
   },
   "copy": {
     "title": "Kopieren",
@@ -329,6 +336,24 @@
       "missingJob": "Deine Entscheidungen aus der Vorschau fehlen. Geh zurück zur Vorschau und starte von dort.",
       "unavailable": "Umzug ist noch nicht bereit. Warte einen Moment und versuch es noch einmal.",
       "failed": "Das Kopieren hat nicht geklappt. Versuch es noch einmal mit „Weitermachen“."
+    },
+    "verifying": "Umzug prüft jetzt, ob jede Datei richtig angekommen ist.",
+    "reading": "{count} von {total} Dateien gelesen",
+    "reading_one": "1 von {total} Dateien gelesen",
+    "verified": {
+      "quick": "Geprüft: {count} Dateien haben im Ziel dieselbe Größe und dasselbe Datum.",
+      "quick_one": "Geprüft: 1 Datei hat im Ziel dieselbe Größe und dasselbe Datum.",
+      "thorough": "Geprüft: {count} Dateien sind im Ziel gleich, mit Prüfsumme verglichen.",
+      "thorough_one": "Geprüft: 1 Datei ist im Ziel gleich, mit Prüfsumme verglichen.",
+      "bytes": "Geprüft: {count} Dateien sind im Ziel Byte für Byte gleich.",
+      "bytes_one": "Geprüft: 1 Datei ist im Ziel Byte für Byte gleich.",
+      "problems": "Bei {count} Dateien stimmt im Ziel etwas nicht. Im Bericht steht, welche. Starte den Umzug noch einmal, dann kopiert Umzug, was fehlt.",
+      "problems_one": "Bei 1 Datei stimmt im Ziel etwas nicht. Im Bericht steht, welche. Starte den Umzug noch einmal, dann kopiert Umzug, was fehlt."
+    },
+    "verifyError": {
+      "account": "Die Prüfung konnte nicht starten: Ein Speicherort fehlt. Verbinde ihn neu und mach dann mit „Weitermachen“ weiter.",
+      "unreachable": "Die Prüfung wurde unterbrochen: Ein Speicherort antwortet nicht. Prüfe deine Internetverbindung und mach dann mit „Weitermachen“ weiter.",
+      "failed": "Die Prüfung hat nicht geklappt. Mach mit „Weitermachen“ weiter, um es noch einmal zu versuchen."
     }
   },
   "time": {

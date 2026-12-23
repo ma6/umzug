@@ -200,6 +200,15 @@ on and connected to the internet.
 - Files that could not be copied (for example because they are larger than
   your provider allows, or the destination is full) are listed at the end.
 
+Then Umzug checks each copied file against the original. You choose how
+thoroughly in the preview:
+
+- **Thorough** (recommended): size and checksum. When the two providers do
+  not share a kind of checksum (OneDrive and Nextcloud), Umzug reads the
+  copy in the destination once to compute it.
+- **Quick:** size and date. Good when you start a move again.
+- **Byte for byte:** reads both sides in full. Takes longest.
+
 ### Add a folder on your Mac
 
 A folder on your Mac can be the source or the destination of a move. It is

@@ -6,7 +6,7 @@
   import { i18n, t } from "$lib/i18n/index.svelte";
   import { formatFileSize, formatNumber } from "$lib/format";
   import { choice } from "$lib/choose.svelte";
-  import { newName, preview, type Group } from "$lib/preview.svelte";
+  import { LEVELS, newName, preview, type Group } from "$lib/preview.svelte";
   import { wizard } from "$lib/wizard.svelte";
 
   const SHOWN = 20;
@@ -119,6 +119,28 @@
         </details>
       </section>
     {/each}
+
+    <section class="card group" aria-labelledby="verify-title">
+      <h2 id="verify-title">{t("preview.verify.title")}</h2>
+      <p class="text-secondary">{t("preview.verify.text")}</p>
+      <fieldset>
+        <legend class="visually-hidden">{t("preview.verify.title")}</legend>
+        {#each LEVELS as level, index (level)}
+          <label class="option">
+            <input
+              type="radio"
+              name="verify"
+              value={level}
+              checked={preview.decisions.verify === level}
+              onchange={() => (preview.decisions = { ...preview.decisions, verify: level })}
+            />
+            <span>
+              {t(`preview.verify.${level}`)}{#if index === 0} <span class="text-secondary">({t("preview.recommended")})</span>{/if}
+            </span>
+          </label>
+        {/each}
+      </fieldset>
+    </section>
   {/if}
 
   <div class="preview__actions">

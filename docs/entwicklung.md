@@ -107,6 +107,7 @@ src-tauri/               Rust-Kern
   src/run.rs             Lauf: Quelle und Ziel prüfen, Plan in runs/<id>/, Ordner auflisten
   src/preview.rs         Vorschau: beide Seiten lesen, Namensregeln, Umbenennen, Auftrag
   src/copy.rs            Kopieren: Auftrag ausführen, Fortschritt, Pause, Warten aufs Netz
+  src/verify.rs          Prüfen: jede Datei mit der Quelle vergleichen (drei Stufen)
   src/rclone/            rclone-Sidecar: Start, rc-Aufrufe, Allowlist (siehe unten)
   tests/rclone_daemon.rs echtes rclone gegen Temp-Ordner: kopieren, prüfen, ablehnen
   tests/e2e_local.rs     Ende-zu-Ende Ordner → Ordner mit den Testdateien
@@ -421,6 +422,35 @@ und `operations/copyfile`:
   `copy_pause`, `copy_status` (für ein neu geöffnetes Fenster). Am Ende
   liegen die Fehler in `runs/<id>/copied.json`, danach werden erneuerte
   Tokens in den Schlüsselbund geschrieben.
+
+## Prüfen
+
+`src-tauri/src/verify.rs` läuft im selben Hintergrund-Thread direkt nach
+einem fertigen Kopieren (Phase `verifying` in `copy://progress`), nur
+lesend: `operations/list`, `operations/fsinfo`, `operations/hashsum`. Die
+Stufe steht in `decisions.json` (`verify`, Standard `thorough`).
+
+- **Schnell:** Größe und Datum (höchstens 1 s Unterschied) aus den Listen.
+- **Gründlich:** Größe und Prüfsumme. `hash_plan` wählt die Art: eine, die
+  beide Seiten kennen (`sha1` vor `md5`), sonst die der Quelle, und das Ziel
+  wird gelesen (OneDrive → Nextcloud: QuickXorHash). Ein Ordner auf dem Mac
+  kennt jede Art (rclone rechnet sie beim Lesen der lokalen Datei). Fehlt
+  einer Datei die Prüfsumme in der Liste (Nextcloud hat sie nicht immer),
+  wird nur diese Datei gelesen.
+- **Byte für Byte:** beide Seiten werden ganz gelesen und per MD5
+  verglichen. Statt `check download=true`, weil so auch umbenannte Dateien
+  ihr Gegenstück finden.
+- **Lesen:** `hashsum download=true` Ordner für Ordner, je Aufruf höchstens
+  400 Namen als Filterregeln (`+ /name`, dann `- **`), damit nur Dateien
+  des Laufs gelesen werden, nie der Rest des Ziels.
+- **Ergebnis je Datei** (`verify::Checked`): gleich, anders, fehlt,
+  übersprungen (mit Grund aus der Vorschau), fehlgeschlagen (mit Grund aus
+  `copied.json`). Namen werden in NFC verglichen. Alles liegt in
+  `runs/<id>/verified.json`, die Zahlen kommen mit `copy://end`
+  (`verified`).
+- **Pause** während der Prüfung: `copy://end` mit `paused`;
+  „Weitermachen“ kopiert (nichts Neues) und prüft noch einmal ganz. Ab #13
+  nur, was noch nicht geprüft ist.
 
 ## Zugangsdaten
 

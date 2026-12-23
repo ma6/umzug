@@ -122,6 +122,8 @@ auftauchen.
 | Entfernen (Speicherort) | remove | nimmt den Eintrag aus Umzug; der Ordner, das Konto und alle Dateien bleiben |
 | Vorschau | preview | Übersicht vor dem Kopieren: Anzahl, Größe, Platz im Ziel, Probleme |
 | Kopieren | copy | der eigentliche Lauf; nie „synchronisieren“ |
+| Gründlich / Schnell / Byte für Byte | thorough / quick / byte for byte | Stufen der Prüfung nach dem Kopieren; „Gründlich“ ist empfohlen |
+| Prüfsumme | checksum | Fingerabdruck einer Datei; gleiche Prüfsumme heißt gleicher Inhalt |
 | Pausieren / Weitermachen | pause / continue copying | hält den Lauf an / setzt ihn fort; Fertiges wird nicht noch einmal übertragen |
 | Prüfen | check | Vergleich jeder kopierten Datei mit der Quelle (Größe, Prüfsumme) |
 | Prüfsumme | checksum | Fingerabdruck des Inhalts einer Datei |

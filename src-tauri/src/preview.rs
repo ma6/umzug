@@ -214,7 +214,7 @@ fn parse_listing(list: &Value) -> Listing {
 }
 
 /// Seconds since 1970 of an RFC 3339 time as rclone writes it.
-fn epoch_seconds(text: &str) -> Option<i64> {
+pub fn epoch_seconds(text: &str) -> Option<i64> {
     let (date, rest) = text.split_once('T')?;
     let mut d = date.split('-').map(|p| p.parse::<i64>().ok());
     let (y, m, day) = (d.next()??, d.next()??, d.next()??);
@@ -464,6 +464,9 @@ pub struct Decisions {
     /// Default [`Fix::Underscore`]; `Replace` is treated as `Underscore`.
     #[serde(default = "default_reserved")]
     pub reserved: Fix,
+    /// How thoroughly the copy is checked afterwards.
+    #[serde(default)]
+    pub verify: crate::verify::Level,
 }
 
 fn default_forbidden() -> Fix {
@@ -476,7 +479,7 @@ fn default_reserved() -> Fix {
 
 impl Default for Decisions {
     fn default() -> Decisions {
-        Decisions { overwrite: false, forbidden: Fix::Replace, reserved: Fix::Underscore }
+        Decisions { overwrite: false, forbidden: Fix::Replace, reserved: Fix::Underscore, verify: crate::verify::Level::Thorough }
     }
 }
 
@@ -761,7 +764,7 @@ mod tests {
         assert!(safe.exclude.contains(&"- /x\\?.txt".to_owned()), "{:?}", safe.exclude);
         assert!(!safe.exclude.iter().any(|r| r.contains("Anders")), "IgnoreExisting covers it");
 
-        let bold = job(&preview, &Decisions { overwrite: true, forbidden: Fix::Underscore, reserved: Fix::Skip });
+        let bold = job(&preview, &Decisions { overwrite: true, forbidden: Fix::Underscore, reserved: Fix::Skip, ..Decisions::default() });
         assert!(bold.overwrite);
         assert!(bold.skipped.contains(&("a:b/aux.txt".to_owned(), Group::Reserved)));
         assert_eq!(bold.renamed, [("x?.txt".to_owned(), "x_.txt".to_owned())]);

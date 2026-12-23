@@ -31,6 +31,8 @@ pub enum Phase {
     Waiting,
     Paused,
     Done,
+    /// Checking the copied files (see [`crate::verify`]).
+    Verifying,
 }
 
 /// What the interface shows while a run copies.

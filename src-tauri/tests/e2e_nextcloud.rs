@@ -351,7 +351,7 @@ fn the_preview_predicts_what_nextcloud_refuses_and_renaming_gets_it_all_there() 
     assert_eq!(built.done_files, 0);
 
     // With "_" for everything, all but the over-long name arrive.
-    let job = preview::job(&built, &Decisions { overwrite: false, forbidden: Fix::Underscore, reserved: Fix::Underscore });
+    let job = preview::job(&built, &Decisions { overwrite: false, forbidden: Fix::Underscore, reserved: Fix::Underscore, ..Decisions::default() });
     assert_eq!(job.skipped, [(refused.iter().find(|p| p.len() > 250).unwrap().clone(), Group::TooLong)]);
     let src_fs = accounts.fs(&local.id, "").unwrap();
     let dst_fs = accounts.fs(&remote.id, &cleanup.folder).unwrap();
@@ -534,4 +534,46 @@ fn copying_one_file_keeps_what_the_destination_has() {
         .unwrap();
     let (files, _) = listing(&setup.rclone, &dst_fs);
     assert_eq!(files["da.txt"].0, 500, "copyfile replaced the file in the destination");
+}
+
+#[test]
+#[ignore = "braucht die Test-Nextcloud: test/nextcloud/setup.sh"]
+fn each_level_of_checking_finds_a_spoiled_copy() {
+    use std::sync::atomic::AtomicBool;
+    use umzug_lib::preview::Decisions;
+    use umzug_lib::verify::{self, Level, Verdict};
+    let nextcloud = Nextcloud::new(8081, "lucja");
+    let tmp = TempDir::new("e2e-pruefen");
+    for n in 0..5 {
+        common::write_random(&tmp.0.join(format!("quelle/Ordner/Datei {n}.bin")), 20_000, 1_600_000_000);
+    }
+    common::write_random(&tmp.0.join("quelle/Doppel: punkt.txt"), 1000, 1_600_000_000);
+    std::fs::write(tmp.0.join("falsch.bin"), vec![7u8; 20_000]).unwrap();
+
+    let store = Arc::new(Keychain::new(TEST_SERVICE));
+    let mut cleanup = Cleanup { store, ids: Vec::new(), nextcloud: &nextcloud, folder: common::unique("e2e-pruefen") };
+    let run = copy_run(&tmp, &nextcloud, &mut cleanup);
+    let stop = AtomicBool::new(false);
+    let outcome = umzug_lib::copy::run(&run.rclone, &run.accounts, &run.runs, &run.id, &stop, &quick(), &mut |_| {}).unwrap();
+    run.runs.write(&run.id, "copied.json", &outcome).unwrap();
+
+    let check = |level: Level| {
+        run.runs.write(&run.id, "decisions.json", &Decisions { verify: level, ..Decisions::default() }).unwrap();
+        verify::run(&run.rclone, &run.accounts, &run.runs, &run.id, &stop, &mut |_| {}).unwrap().unwrap()
+    };
+    for level in [Level::Quick, Level::Thorough, Level::Bytes] {
+        let verified = check(level);
+        assert_eq!(verified.summary.same, 6, "{level:?}: {:?}", verified.files);
+        assert_eq!(verified.summary.size_only, 0, "{level:?}");
+        assert!(verified.files.iter().any(|f| f.dest == "Doppel\u{FF1A} punkt.txt" && f.verdict == Verdict::Same));
+    }
+    assert_eq!(check(Level::Thorough).summary.hash.as_deref(), Some("sha1"));
+
+    // Same size, other content, written past rclone.
+    nextcloud.spoil(&format!("{}/Ordner/Datei 3.bin", cleanup.folder), &tmp.0.join("falsch.bin"));
+    for level in [Level::Quick, Level::Thorough, Level::Bytes] {
+        let verified = check(level);
+        let spoiled: Vec<&str> = verified.files.iter().filter(|f| f.verdict == Verdict::Differs).map(|f| f.source.as_str()).collect();
+        assert_eq!(spoiled, ["Ordner/Datei 3.bin"], "{level:?}");
+    }
 }

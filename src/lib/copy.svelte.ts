@@ -7,7 +7,7 @@ import { listen } from "@tauri-apps/api/event";
 import { announce } from "./announcer.svelte";
 import { t } from "./i18n/index.svelte";
 
-export type Phase = "copying" | "renaming" | "waiting" | "paused" | "done";
+export type Phase = "copying" | "renaming" | "waiting" | "paused" | "done" | "verifying";
 export type Progress = {
   phase: Phase;
   bytes: number;
@@ -21,14 +21,34 @@ export type Progress = {
   retryIn: number | null;
 };
 export type Failure = { path: string; reason: string };
-type CopyEnd = { run: string; paused: boolean; failures: Failure[]; error: string | null };
+export type Summary = {
+  level: "quick" | "thorough" | "bytes";
+  hash: string | null;
+  same: number;
+  differs: number;
+  missing: number;
+  skipped: number;
+  failed: number;
+  sizeOnly: number;
+};
+type CopyEnd = { run: string; paused: boolean; failures: Failure[]; verified: Summary | null; error: string | null };
 type CopyStatus = { run: string; progress: Progress | null };
 
 const ERRORS = ["busy", "account", "missingJob", "unavailable"] as const;
+const VERIFY_ERRORS = ["account", "unreachable"] as const;
 
 export function copyErrorText(error: unknown): string {
   const text = String(error);
+  if (text.startsWith("verify.")) {
+    const key = text.slice("verify.".length);
+    return t(`copy.verifyError.${VERIFY_ERRORS.find((k) => k === key) ?? "failed"}`);
+  }
   return t(`copy.error.${ERRORS.find((k) => k === text) ?? "failed"}`);
+}
+
+/** Files the check found not as they should be. */
+export function problems(summary: Summary): number {
+  return summary.differs + summary.missing;
 }
 
 /** Share of the work done, 0 to 1; by bytes, by files when there are none. */
@@ -47,12 +67,20 @@ export function timeLeft(seconds: number): string {
   return t("time.hours", { count: Math.round(minutes / 60) });
 }
 
+/** One sentence on what the check found. */
+export function verifiedText(summary: Summary): string {
+  const bad = problems(summary);
+  if (bad > 0) return t("copy.verified.problems", { count: bad });
+  return t(`copy.verified.${summary.level}`, { count: summary.same });
+}
+
 class CopyState {
   run = $state<string | null>(null);
   /** `copying` while Rust works, until the end event. */
   status = $state<"idle" | "copying" | "paused" | "done">("idle");
   progress = $state<Progress | null>(null);
   failures = $state<Failure[]>([]);
+  verified = $state<Summary | null>(null);
   error = $state<string | null>(null);
   #listening = false;
 
@@ -78,6 +106,7 @@ class CopyState {
       this.progress = null;
       this.failures = [];
     }
+    this.verified = null;
     this.run = run;
     this.error = null;
     try {
@@ -98,6 +127,7 @@ class CopyState {
   #end(end: CopyEnd): void {
     if (end.run !== this.run) return;
     this.failures = end.failures;
+    this.verified = end.verified;
     if (end.error) {
       this.status = "idle";
       this.error = copyErrorText(end.error);
@@ -108,6 +138,7 @@ class CopyState {
     } else {
       this.status = "done";
       announce(end.failures.length > 0 ? t("copy.doneFailed", { count: end.failures.length }) : t("copy.done"));
+      if (end.verified) announce(verifiedText(end.verified));
     }
   }
 }
