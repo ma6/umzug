@@ -418,7 +418,7 @@ fn copy_run(tmp: &TempDir, nextcloud: &Nextcloud, cleanup: &mut Cleanup) -> Copy
 }
 
 fn quick() -> umzug_lib::copy::Options {
-    umzug_lib::copy::Options { tick: Duration::from_millis(200), ..Default::default() }
+    umzug_lib::copy::Options { tick: Duration::from_millis(200), retry_wait: Duration::from_millis(200), ..Default::default() }
 }
 
 #[test]

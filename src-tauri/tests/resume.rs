@@ -52,7 +52,7 @@ fn confirmed(app: &App, tmp: &TempDir, level: Level) -> String {
 }
 
 fn options() -> Options {
-    Options { tick: Duration::from_millis(100), ..Options::default() }
+    Options { tick: Duration::from_millis(100), retry_wait: Duration::from_millis(200), ..Options::default() }
 }
 
 /// Files in `ziel` that are complete (no `.partial`, full size).
@@ -212,4 +212,60 @@ fn a_check_goes_on_with_what_it_has_not_read() {
     assert_eq!(verified.summary.same, 6);
     assert_eq!(verified.files.iter().filter(|f| f.method.as_deref() == Some("md5")).count(), 6);
     assert!(!app.runs.file(&id, run::RESULTS).unwrap().exists(), "cleared at the end");
+}
+
+#[test]
+fn a_file_that_failed_once_is_tried_again() {
+    use std::os::unix::fs::PermissionsExt;
+    let tmp = TempDir::new("nochmal");
+    for n in 0..3 {
+        common::write_random(&tmp.0.join(format!("quelle/Datei {n}.bin")), MB, 1_600_000_000 + n);
+    }
+    std::fs::create_dir_all(tmp.0.join("ziel")).unwrap();
+    let before = common::snapshot(&tmp.0.join("quelle"));
+    let store = Arc::new(MemoryStore::default());
+    let app = start(&tmp, &store);
+    let id = confirmed(&app, &tmp, Level::Thorough);
+
+    // The first try cannot read one file; once it failed, it can again,
+    // like an upload cut off by the server.
+    let flaky = tmp.0.join("quelle/Datei 1.bin");
+    std::fs::set_permissions(&flaky, std::fs::Permissions::from_mode(0o000)).unwrap();
+    let stop = AtomicBool::new(false);
+    let mut failed_once = false;
+    let ended = run::go(&app.rclone, &app.accounts, &app.runs, &id, &stop, &options(), &mut |p| {
+        if p.failed > 0 && !failed_once {
+            failed_once = true;
+            std::fs::set_permissions(&flaky, std::fs::Permissions::from_mode(0o644)).unwrap();
+        }
+    })
+    .unwrap();
+    let _ = std::fs::set_permissions(&flaky, std::fs::Permissions::from_mode(0o644));
+    assert!(failed_once, "the first try should fail");
+    let Ended::Done { failures, verified } = ended else { panic!("not done") };
+    assert!(failures.is_empty(), "{failures:?}");
+    assert_eq!(verified.summary.same, 3, "{:?}", verified.summary);
+    let files = |list: &[common::Entry]| list.iter().map(|e| (e.path.clone(), e.len, e.content)).collect::<Vec<_>>();
+    assert_eq!(files(&common::snapshot(&tmp.0.join("ziel"))), files(&before));
+}
+
+#[test]
+fn a_file_that_keeps_failing_is_reported() {
+    use std::os::unix::fs::PermissionsExt;
+    let tmp = TempDir::new("immerwieder");
+    common::write_random(&tmp.0.join("quelle/Gut.bin"), MB, 1_600_000_000);
+    common::write_random(&tmp.0.join("quelle/Gesperrt.bin"), MB, 1_600_000_001);
+    std::fs::create_dir_all(tmp.0.join("ziel")).unwrap();
+    let store = Arc::new(MemoryStore::default());
+    let app = start(&tmp, &store);
+    let id = confirmed(&app, &tmp, Level::Quick);
+    let locked = tmp.0.join("quelle/Gesperrt.bin");
+    std::fs::set_permissions(&locked, std::fs::Permissions::from_mode(0o000)).unwrap();
+    let stop = AtomicBool::new(false);
+    let ended = run::go(&app.rclone, &app.accounts, &app.runs, &id, &stop, &options(), &mut |_| {});
+    std::fs::set_permissions(&locked, std::fs::Permissions::from_mode(0o644)).unwrap();
+    let Ended::Done { failures, .. } = ended.unwrap() else { panic!("not done") };
+    assert_eq!(failures.iter().map(|f| f.path.as_str()).collect::<Vec<_>>(), ["Gesperrt.bin"]);
+    assert!(tmp.0.join("ziel/Gut.bin").exists());
+    assert!(!tmp.0.join("ziel/Gesperrt.bin").exists());
 }

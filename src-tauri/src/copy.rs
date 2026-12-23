@@ -7,7 +7,8 @@
 //! While a run copies, the Mac does not fall asleep on its own
 //! (`caffeinate`). Pausing stops rclone's jobs; going on starts them again,
 //! and rclone skips what is done. When the connection drops, the run waits
-//! and starts again by itself.
+//! and starts again by itself. Files that failed are tried again one by one
+//! before the run counts them as failed.
 
 use crate::accounts::{Accounts, Kind};
 use crate::preview::Job;
@@ -18,6 +19,9 @@ use serde_json::{json, Value};
 use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
+
+/// How often files that failed are tried again after the copy.
+const RETRIES: usize = 2;
 
 /// Where a run is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -110,6 +114,8 @@ pub struct Options {
     /// First wait without a connection; doubles up to `max_wait`.
     pub first_wait: Duration,
     pub max_wait: Duration,
+    /// Wait before each new try of files that failed (#39).
+    pub retry_wait: Duration,
 }
 
 impl Default for Options {
@@ -120,6 +126,7 @@ impl Default for Options {
             slow_after: Duration::from_secs(30),
             first_wait: Duration::from_secs(30),
             max_wait: Duration::from_secs(5 * 60),
+            retry_wait: Duration::from_secs(10),
         }
     }
 }
@@ -436,6 +443,41 @@ fn copy(
                 }
             }
         }
+    }
+
+    // Files that failed once, one by one: a connection cut off in the
+    // middle of an upload is often fine the next time. rclone's `Retries`
+    // only work on its command line, not for `sync/copy` over rc (#39).
+    for _ in 0..RETRIES {
+        if runner.failures.is_empty() {
+            break;
+        }
+        sleep_unless(stop, options.retry_wait);
+        if stop.load(Ordering::Relaxed) {
+            return Ok(paused(&mut runner, report));
+        }
+        let failed: Vec<String> = runner.failures.keys().cloned().collect();
+        for path in failed {
+            let params = json!({
+                "srcFs": src_fs,
+                "srcRemote": path,
+                "dstFs": dst_fs,
+                "dstRemote": path,
+                "_group": id,
+                "_config": { "IgnoreExisting": !job.overwrite, "LowLevelRetries": 10 },
+            });
+            match runner.follow("operations/copyfile", params, report) {
+                Ended::Ok => {
+                    runner.failures.remove(&path);
+                }
+                Ended::Paused => return Ok(paused(&mut runner, report)),
+                Ended::Interrupted => return Err(CopyError::Interrupted),
+                Ended::Failed(reason) => {
+                    runner.failures.entry(path).or_insert(reason);
+                }
+            }
+        }
+        runner.progress.failed = runner.failures.len() as u64;
     }
 
     // The renamed files, one by one, with the names the preview showed.

@@ -458,8 +458,17 @@ und `operations/copyfile`:
 - **Ablauf:** erst ein `sync/copy` als Job mit `_group = <run-id>`, den
   Ausschlussregeln des Auftrags und `_config` {`Transfers` 4, `Checkers` 8,
   `Retries` 3, `LowLevelRetries` 10, `RetriesInterval` 10s, `TPSLimit` 8
-  sobald OneDrive beteiligt ist}. Danach jede umbenannte Datei mit
-  `copyfile` und dem Namen aus der Vorschau.
+  sobald OneDrive beteiligt ist}. Danach die gescheiterten Dateien noch
+  einmal (siehe unten), dann jede umbenannte Datei mit `copyfile` und dem
+  Namen aus der Vorschau.
+- **Wiederholen:** `Retries` wirkt bei rclone nur auf der Kommandozeile,
+  nicht bei `sync/copy` über rc. Deshalb versucht `copy::run` jede
+  gescheiterte Datei bis zu zweimal mit `copyfile` (gleiches
+  `IgnoreExisting`, `Options::retry_wait` 10 s Pause davor). Erst was dann
+  noch fehlt, steht im Bericht. Anlass: ein HTTP/2-GOAWAY der Nextcloud
+  mitten im Hochladen beim ersten echten Umzug (#39). Tests
+  `a_file_that_failed_once_is_tried_again`,
+  `a_file_that_keeps_failing_is_reported` in `tests/resume.rs`.
 - **Fortschritt:** `core/stats {group}` jede Sekunde, als Event
   `copy://progress` (`copy::Progress`: Phase, Bytes, Dateien, Tempo,
   Restzeit, Fehler). Bewegt sich 30 s nichts, ist `slow` gesetzt; die
