@@ -381,9 +381,20 @@ async fn nextcloud_login_start(app: AppHandle, address: String) -> Result<(), St
             Err(error) if error == "cancelled" => return,
             Err(error) => LoginEnd::Failed { error },
         };
+        come_forward(&handle);
         let _ = handle.emit(LOGIN_EVENT, payload);
     });
     Ok(())
+}
+
+/// Brings the main window to the front once a login in the browser has
+/// ended: what counts is what Umzug says, not the browser's page.
+fn come_forward(app: &AppHandle) {
+    if let Some(window) = app.get_webview_window("main") {
+        let _ = window.unminimize();
+        let _ = window.show();
+        let _ = window.set_focus();
+    }
 }
 
 /// Opens the running login's page in the browser again.
@@ -956,6 +967,7 @@ async fn onedrive_login_start(app: AppHandle, lang: String) -> Result<(), String
             Err(error) if error == "cancelled" => return,
             Err(error) => LoginEnd::Failed { error },
         };
+        come_forward(&handle);
         let _ = handle.emit(ONEDRIVE_EVENT, payload);
     });
     Ok(())

@@ -334,6 +334,13 @@ OAuth (`LoginSpec`). Genutzt wird es bisher nur für OneDrive.
      den Redactor, danach entfernt `config/delete` das vorläufige Konto.
    - `onedrive_login_cancel` und die 10 Minuten Wartezeit beenden die
      Anmeldung mit `config/oauthstop`. Ist der Port belegt, kommt `busy`.
+   - Manche Browser (Brave) kommen zweimal gleichzeitig zurück. rclone
+     beantwortete nur die erste Anfrage und schloss den Port sofort, der
+     Browser zeigte dann „refused to connect“ (#37). Der Patch in
+     `sidecar/rclone/patches/` beantwortet jede Anfrage mit derselben
+     Seite und hält den Port danach noch 2 Sekunden offen. Danach holt
+     `come_forward` das Hauptfenster nach vorn, bei OneDrive wie bei
+     Nextcloud, auch nach einem Fehler.
 2. `describe` fragt Graph (`/me`, `/me/drive`). Ist das Laufwerk nicht
    `personal`, endet die Anmeldung mit `business`.
 3. `Accounts::add_onedrive` legt das Konto an: eins je `drive_id`, eine
