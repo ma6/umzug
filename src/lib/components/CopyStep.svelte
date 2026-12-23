@@ -31,7 +31,7 @@
     <p class="copy__error" role="alert">{copying.error}</p>
   {/if}
 
-  {#if progress || running}
+  {#if progress || running || copying.status === "done"}
     <div class="card">
       {#if progress}
         <progress max="1" value={share(progress)} aria-label={t("copy.title")} aria-valuetext={formatPercent(share(progress), i18n.locale)}></progress>
@@ -53,7 +53,7 @@
             {#if progress.eta !== null} · {t("copy.eta", { time: timeLeft(progress.eta) })}{/if}
           </p>
         {/if}
-      {:else}
+      {:else if running}
         <progress aria-label={t("copy.title")}></progress>
       {/if}
 

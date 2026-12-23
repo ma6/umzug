@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { copyErrorText, share, timeLeft, verifiedText, type Progress, type Summary } from "./copy.svelte";
+import { copyErrorText, endProgress, share, timeLeft, verifiedText, type Progress, type Summary } from "./copy.svelte";
 
 const progress: Progress = {
   phase: "copying",
@@ -47,5 +47,29 @@ describe("verifiedText", () => {
   it("names the level, or the problems first", () => {
     expect(verifiedText(summary)).not.toBe(verifiedText({ ...summary, level: "quick" }));
     expect(verifiedText({ ...summary, differs: 1 })).toBe(verifiedText({ ...summary, missing: 1, level: "bytes" }));
+  });
+});
+
+describe("endProgress", () => {
+  const copied: Progress = { ...progress, phase: "done", bytes: 100, files: 4 };
+  const check: Progress = { ...progress, phase: "verifying", bytes: 0, totalBytes: 0, files: 0, totalFiles: 0 };
+  const ok = { paused: false, error: null };
+
+  it("shows the copy figures in full once the run is done, not the check", () => {
+    const end = endProgress(check, copied, ok);
+    expect(end?.phase).toBe("done");
+    expect(end?.files).toBe(4);
+    expect(share(end!)).toBe(1);
+    expect(end?.eta).toBeNull();
+  });
+
+  it("shows nothing old when the run ends without a copy figure", () => {
+    expect(endProgress(check, null, ok)).toBeNull();
+  });
+
+  it("drops a check that no longer runs after a pause or an error", () => {
+    expect(endProgress(check, copied, { paused: true, error: null })).toBe(copied);
+    expect(endProgress(check, null, { paused: false, error: "failed" })).toBeNull();
+    expect(endProgress(progress, progress, { paused: true, error: null })).toBe(progress);
   });
 });

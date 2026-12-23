@@ -67,6 +67,16 @@ export function share(progress: Progress): number {
   return 0;
 }
 
+/**
+ * What the page shows once a run has ended. Done: the last copy figures,
+ * full. Paused or failed: the last copy figures, but nothing of a check
+ * that no longer runs.
+ */
+export function endProgress(last: Progress | null, lastCopy: Progress | null, end: { paused: boolean; error: string | null }): Progress | null {
+  if (end.error || end.paused) return last?.phase === "verifying" ? lastCopy : last;
+  return lastCopy ? { ...lastCopy, phase: "done", speed: 0, eta: null, slow: false, retryIn: null } : null;
+}
+
 /** The time left in words, rounded so it does not jump about. */
 export function timeLeft(seconds: number): string {
   if (seconds < 60) return t("time.lessMinute");
@@ -93,27 +103,33 @@ class CopyState {
   reportInDest = $state<string | false | null>(null);
   error = $state<string | null>(null);
   #listening = false;
+  /** The last progress of the copy itself, not of the check. */
+  #lastCopy: Progress | null = null;
+
+  #show(progress: Progress | null): void {
+    this.progress = progress;
+    if (progress && progress.phase !== "verifying") this.#lastCopy = progress;
+  }
 
   /** Listens to Rust and picks up a run that copies already. */
   async attach(): Promise<void> {
     if (!this.#listening) {
       this.#listening = true;
-      await listen<Progress>("copy://progress", (event) => {
-        this.progress = event.payload;
-      });
+      await listen<Progress>("copy://progress", (event) => this.#show(event.payload));
       await listen<CopyEnd>("copy://end", (event) => this.#end(event.payload));
     }
     const status = await invoke<CopyStatus | null>("copy_status");
     if (status) {
       this.run = status.run;
       this.status = "copying";
-      this.progress = status.progress;
+      this.#show(status.progress);
     }
   }
 
   async start(run: string): Promise<void> {
     if (this.run !== run) {
       this.progress = null;
+      this.#lastCopy = null;
       this.failures = [];
     }
     this.verified = null;
@@ -150,6 +166,7 @@ class CopyState {
     this.failures = end.failures;
     this.verified = end.verified;
     this.reportInDest = end.reportInDest ?? (end.reportInDestFailed ? false : null);
+    this.progress = endProgress(this.progress, this.#lastCopy, end);
     if (end.error) {
       this.status = "idle";
       this.error = copyErrorText(end.error);
