@@ -230,6 +230,28 @@ thoroughly in the preview:
 - **Quick:** size and date. Good when you start a move again.
 - **Byte for byte:** reads both sides in full. Takes longest.
 
+### Report
+
+At the end, Umzug shows a report: how many files were copied and checked,
+were already there, were skipped (with the reason) or could not be copied.
+For every problem it says what to do, for example “The destination is
+full. Make space, then start the move again.”
+
+Click **Save Report…** to keep it, for example in Documents. Umzug saves
+two files with the same name:
+
+- `Umzug-Bericht 2026-12-23.md`: the report to read, with the problems and
+  what was skipped.
+- `Umzug-Bericht 2026-12-23.csv`: every file in one row, for Numbers or
+  Excel. Columns: source path, destination path, size in bytes, date
+  changed (ISO 8601, UTC), status (`copied`, `existing`, `skipped`,
+  `failed`, `differs`, `missing`, `unchecked`), reason, what to do, how it
+  was checked. UTF-8, comma-separated.
+
+The report contains the names of your files, but no passwords or sign-in
+tokens. A copy of the latest report of each move stays in Umzug’s data
+folder (`~/Library/Application Support/com.martin-gude.umzug/runs/`).
+
 ### Add a folder on your Mac
 
 A folder on your Mac can be the source or the destination of a move. It is
@@ -256,7 +278,8 @@ has to be downloaded during the move, which is slow and may fail.
 - Umzug has no server, no account and no telemetry. Your files go
   straight from one provider through your Mac to the other.
 - Passwords and sign-in tokens are stored only in your macOS keychain:
-  never in files, logs, reports or command lines. There is no rclone
+  never in files, logs, reports or command lines. Reports contain the
+  names of your files, nothing else about your accounts. There is no rclone
   configuration file at all; while Umzug runs, the built-in rclone keeps
   your accounts in memory only. When a provider renews your sign-in, the
   new token goes back to the keychain.

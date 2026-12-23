@@ -357,7 +357,8 @@
       "account": "Die Prüfung konnte nicht starten: Ein Speicherort fehlt. Verbinde ihn neu und mach dann mit „Weitermachen“ weiter.",
       "unreachable": "Die Prüfung wurde unterbrochen: Ein Speicherort antwortet nicht. Prüfe deine Internetverbindung und mach dann mit „Weitermachen“ weiter.",
       "failed": "Die Prüfung hat nicht geklappt. Mach mit „Weitermachen“ weiter, um es noch einmal zu versuchen."
-    }
+    },
+    "toReport": "Zum Bericht"
   },
   "time": {
     "lessMinute": "weniger als einer Minute",
@@ -376,5 +377,53 @@
     "goOn": "Weitermachen",
     "later": "Später",
     "unknownPlace": "einem Speicherort, der nicht mehr verbunden ist"
+  },
+  "report": {
+    "title": "Bericht",
+    "from": "Von",
+    "to": "Nach",
+    "time": "Zeitraum",
+    "check": "Prüfung",
+    "level": {
+      "quick": "Schnell: Größe und Datum",
+      "thorough": "Gründlich: Größe und Prüfsumme",
+      "bytes": "Byte für Byte"
+    },
+    "allGood": "Alles ist gut angekommen.",
+    "problems": "Bei {count} Dateien gibt es ein Problem. Unten steht zu jeder, was du tun kannst.",
+    "problems_one": "Bei 1 Datei gibt es ein Problem. Unten steht, was du tun kannst.",
+    "notChecked": "Die Prüfung lief nicht bis zum Ende. Mach im Schritt „Kopieren“ mit „Weitermachen“ weiter, dann prüft Umzug den Rest.",
+    "status": {
+      "failed": "Nicht kopiert",
+      "differs": "Im Ziel anders",
+      "missing": "Fehlt im Ziel",
+      "skipped": "Übersprungen",
+      "unchecked": "Nicht geprüft",
+      "copied": "Kopiert und geprüft",
+      "existing": "War schon da"
+    },
+    "hint": {
+      "failed": "Diese Dateien konnten nicht kopiert werden.",
+      "differs": "Diese Dateien sind im Ziel, aber nicht gleich.",
+      "missing": "Diese Dateien fehlen im Ziel.",
+      "skipped": "Diese Dateien hast du in der Vorschau übersprungen."
+    },
+    "more": "und {count} weitere. Alle stehen im gesicherten Bericht.",
+    "saveText": "Sichere den Bericht, um ihn aufzuheben oder jemandem zu zeigen. Umzug legt zwei Dateien an: eine zum Lesen und eine Tabelle mit allen Dateien.",
+    "save": "Bericht sichern …",
+    "saveTitle": "Bericht sichern",
+    "filter": "Bericht",
+    "fileName": "Umzug-Bericht",
+    "saved": "Gesichert in {folder}: {name} und {csv}",
+    "reveal": "Im Finder zeigen",
+    "noSecrets": "Der Bericht enthält die Namen deiner Dateien, aber keine Passwörter.",
+    "csvExists": "Dort gibt es schon „{name}“. Soll Umzug die Datei ersetzen?",
+    "replace": "Ersetzen",
+    "cancel": "Abbrechen",
+    "error": {
+      "missingRun": "Zu diesem Umzug gibt es keinen Bericht. Starte einen Umzug, dann entsteht am Ende ein Bericht.",
+      "unavailable": "Umzug ist noch nicht bereit. Warte einen Moment und versuch es noch einmal.",
+      "failed": "Der Bericht ließ sich nicht sichern. Wähle einen anderen Ort und versuch es noch einmal."
+    }
   }
 }

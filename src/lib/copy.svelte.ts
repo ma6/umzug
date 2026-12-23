@@ -5,7 +5,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { announce } from "./announcer.svelte";
-import { t } from "./i18n/index.svelte";
+import { i18n, t } from "./i18n/index.svelte";
 
 export type Phase = "copying" | "renaming" | "waiting" | "paused" | "done" | "verifying";
 export type Progress = {
@@ -111,7 +111,7 @@ class CopyState {
     this.error = null;
     try {
       await this.attach();
-      await invoke("copy_start", { run });
+      await invoke("copy_start", { run, lang: i18n.locale });
       this.status = "copying";
       announce(t("copy.started"));
     } catch (error) {

@@ -99,10 +99,17 @@
     <button class="button" type="button" disabled={running} onclick={() => wizard.go("preview")}>{t("wizard.back")}</button>
     {#if running}
       <button class="button" type="button" onclick={() => void copying.pause()}>{t("copy.pause")}</button>
-    {:else if copying.status !== "done" && choice.plan}
-      <button class="button button--primary" type="button" onclick={() => choice.plan && void copying.start(choice.plan.id)}>
-        {t("copy.resume")}
-      </button>
+    {:else if copying.status === "done"}
+      <button class="button button--primary" type="button" onclick={() => wizard.go("report")}>{t("copy.toReport")}</button>
+    {:else if choice.plan}
+      <span class="copy__end">
+        {#if copying.error}
+          <button class="button" type="button" onclick={() => wizard.go("report")}>{t("copy.toReport")}</button>
+        {/if}
+        <button class="button button--primary" type="button" onclick={() => choice.plan && void copying.start(choice.plan.id)}>
+          {t("copy.resume")}
+        </button>
+      </span>
     {/if}
   </div>
 </section>
@@ -151,6 +158,11 @@
   .copy__actions {
     display: flex;
     justify-content: space-between;
+    gap: var(--space-2);
+  }
+
+  .copy__end {
+    display: flex;
     gap: var(--space-2);
   }
 

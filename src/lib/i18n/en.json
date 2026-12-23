@@ -357,7 +357,8 @@
       "account": "The check could not start: a location is missing. Connect it again, then go on with “Continue Copying”.",
       "unreachable": "The check stopped: a location does not answer. Check your internet connection, then go on with “Continue Copying”.",
       "failed": "The check did not work. Go on with “Continue Copying” to try again."
-    }
+    },
+    "toReport": "View Report"
   },
   "time": {
     "lessMinute": "less than a minute",
@@ -376,5 +377,53 @@
     "goOn": "Continue",
     "later": "Later",
     "unknownPlace": "a place that is no longer connected"
+  },
+  "report": {
+    "title": "Report",
+    "from": "From",
+    "to": "To",
+    "time": "Time",
+    "check": "Check",
+    "level": {
+      "quick": "Quick: size and date",
+      "thorough": "Thorough: size and checksum",
+      "bytes": "Byte for byte"
+    },
+    "allGood": "Everything arrived well.",
+    "problems": "{count} files have a problem. Below it says what you can do for each.",
+    "problems_one": "1 file has a problem. Below it says what you can do.",
+    "notChecked": "The check did not run to the end. Click “Continue Copying” in the Copy step, then Umzug checks the rest.",
+    "status": {
+      "failed": "Not copied",
+      "differs": "Different in the destination",
+      "missing": "Missing in the destination",
+      "skipped": "Skipped",
+      "unchecked": "Not checked",
+      "copied": "Copied and checked",
+      "existing": "Already there"
+    },
+    "hint": {
+      "failed": "These files could not be copied.",
+      "differs": "These files are in the destination, but not the same.",
+      "missing": "These files are missing in the destination.",
+      "skipped": "You skipped these files in the preview."
+    },
+    "more": "and {count} more. All of them are in the saved report.",
+    "saveText": "Save the report to keep it or to show it to someone. Umzug creates two files: one to read and a table with every file.",
+    "save": "Save Report…",
+    "saveTitle": "Save Report",
+    "filter": "Report",
+    "fileName": "Umzug-Bericht",
+    "saved": "Saved in {folder}: {name} and {csv}",
+    "reveal": "Show in Finder",
+    "noSecrets": "The report contains the names of your files, but no passwords.",
+    "csvExists": "“{name}” already exists there. Should Umzug replace it?",
+    "replace": "Replace",
+    "cancel": "Cancel",
+    "error": {
+      "missingRun": "There is no report for this move. Start a move, and a report is made at the end.",
+      "unavailable": "Umzug is not ready yet. Wait a moment and try again.",
+      "failed": "The report could not be saved. Choose another place and try again."
+    }
   }
 }
