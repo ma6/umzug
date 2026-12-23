@@ -158,9 +158,26 @@ mod tests {
         let listener = UnixListener::bind(&socket).unwrap();
         let server = std::thread::spawn(move || {
             let (mut conn, _) = listener.accept().unwrap();
-            let mut buf = vec![0; 4096];
-            let n = conn.read(&mut buf).unwrap();
-            let request = String::from_utf8_lossy(&buf[..n]).to_string();
+            // The client may send head and body in separate writes: read
+            // until the head and Content-Length bytes of body are there.
+            let mut bytes = Vec::new();
+            let mut buf = [0; 4096];
+            loop {
+                let n = conn.read(&mut buf).unwrap();
+                bytes.extend_from_slice(&buf[..n]);
+                let text = String::from_utf8_lossy(&bytes);
+                if let Some(end) = text.find("\r\n\r\n") {
+                    let length = text[..end]
+                        .lines()
+                        .find_map(|l| l.to_ascii_lowercase().strip_prefix("content-length:").map(|v| v.trim().parse::<usize>().unwrap()))
+                        .unwrap_or(0);
+                    if bytes.len() >= end + 4 + length {
+                        break;
+                    }
+                }
+                assert!(n > 0, "connection closed early");
+            }
+            let request = String::from_utf8_lossy(&bytes).to_string();
             conn.write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 11\r\n\r\n{\"ok\":true}").unwrap();
             request
         });
