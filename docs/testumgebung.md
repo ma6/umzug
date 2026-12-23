@@ -191,25 +191,35 @@ rclone. Einmalig, mit Martins eigenem Microsoft-Konto (nicht dem
 Testkonto, damit die Registrierung bleibt, wenn das Testkonto gelöscht
 wird):
 
-1. [entra.microsoft.com](https://entra.microsoft.com) öffnen, mit dem
-   Microsoft-Konto anmelden. Ohne Verzeichnis legt Microsoft beim ersten
-   Mal ein kostenloses an.
-2. **Anwendungen › App-Registrierungen › Neue Registrierung**:
+1. **Verzeichnis anlegen (Entra-Mandant).** Ein privates Microsoft-Konto
+   allein darf meist keine App registrieren: Im Portal landet es sonst im
+   Verzeichnis „Microsoft Services“ und bekommt Fehler. Ein eigenes
+   Verzeichnis entsteht mit einem kostenlosen Azure-Konto
+   ([azure.microsoft.com/free](https://azure.microsoft.com/free)). Microsoft
+   fragt dabei nach einer Kreditkarte, nur zur Identitätsprüfung; abgebucht
+   wird erst nach einem ausdrücklichen Wechsel zu „Nutzungsbasierte
+   Bezahlung“. Umzug braucht keinen Azure-Dienst, die Registrierung bleibt
+   auch nach Ablauf des Testguthabens.
+2. [entra.microsoft.com](https://entra.microsoft.com) öffnen und mit
+   demselben Konto anmelden. Oben rechts prüfen, dass das eigene
+   Verzeichnis gewählt ist (Standardverzeichnis), nicht „Microsoft
+   Services“.
+3. **Anwendungen › App-Registrierungen › Neue Registrierung**:
    - Name: `Umzug`
    - Unterstützte Kontotypen: **Nur persönliche Microsoft-Konten**
    - Umleitungs-URI: Plattform **Öffentlicher Client/nativ (mobil und
      Desktop)**, Adresse `http://localhost`
-3. **Registrieren**. Die **Anwendungs-ID (Client-ID)** auf der
+4. **Registrieren**. Die **Anwendungs-ID (Client-ID)** auf der
    Übersichtsseite kopieren.
-4. **Authentifizierung**: „Öffentliche Clientflows zulassen“ auf **Ja**.
-5. **API-Berechtigungen › Berechtigung hinzufügen › Microsoft Graph ›
+5. **Authentifizierung**: „Öffentliche Clientflows zulassen“ auf **Ja**.
+6. **API-Berechtigungen › Berechtigung hinzufügen › Microsoft Graph ›
    Delegierte Berechtigungen**: `Files.Read.All`, `offline_access`,
    `User.Read`. Eine Administratorzustimmung ist für private Konten nicht
    nötig; jede Person stimmt bei der Anmeldung selbst zu.
-6. Kein geheimer Clientschlüssel: Umzug ist ein öffentlicher Client mit
+7. Kein geheimer Clientschlüssel: Umzug ist ein öffentlicher Client mit
    PKCE.
-7. Die Client-ID in `src-tauri/src/onedrive.rs` als `CLIENT_ID` eintragen.
-   Sie ist kein Geheimnis und darf ins Repo.
+8. Die Client-ID an Claude geben oder selbst in `src-tauri/src/onedrive.rs`
+   als `CLIENT_ID` eintragen. Sie ist kein Geheimnis und darf ins Repo.
 
 Für OneDrive als Ziel (#23) kommt später `Files.ReadWrite.All` dazu, mit
 eigener Zustimmung.
