@@ -7,6 +7,7 @@
   import { places } from "$lib/accounts.svelte";
   import { choice } from "$lib/choose.svelte";
   import { wizard } from "$lib/wizard.svelte";
+  import { preview } from "$lib/preview.svelte";
   import FolderPicker from "./FolderPicker.svelte";
 
   let picking = $state<"source" | "dest" | null>(null);
@@ -32,7 +33,10 @@
   }
 
   async function next() {
-    if (await choice.save()) wizard.go("preview");
+    const plan = await choice.save();
+    if (!plan) return;
+    void preview.build(plan.id);
+    wizard.go("preview");
   }
 </script>
 

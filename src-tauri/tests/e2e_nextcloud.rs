@@ -301,3 +301,84 @@ fn finds_the_test_nextcloud_and_adds_an_account_from_a_login() {
         Err(umzug_lib::run::PlanProblem::DestInsideSource)
     );
 }
+
+#[test]
+#[ignore = "braucht die Test-Nextcloud: test/nextcloud/setup.sh"]
+fn the_preview_predicts_what_nextcloud_refuses_and_renaming_gets_it_all_there() {
+    use umzug_lib::preview::{self, Decisions, Fix, Group};
+    use umzug_lib::run::{Runs, Side};
+    let nextcloud = Nextcloud::new(8081, "lucja");
+    let tmp = TempDir::new("e2e-vorschau");
+    let src = tmp.0.join("quelle");
+    common::make_fixtures(&src);
+    let before = common::snapshot(&src);
+
+    let store = Arc::new(Keychain::new(TEST_SERVICE));
+    let mut cleanup = Cleanup { store: store.clone(), ids: Vec::new(), nextcloud: &nextcloud, folder: common::unique("e2e-vorschau") };
+    let accounts = Accounts::load(tmp.0.join("data/accounts.json"), store).unwrap();
+    let local = accounts.add_folder(&src).unwrap();
+    let remote = Account::new(
+        Kind::Nextcloud,
+        "Test-Nextcloud",
+        BTreeMap::from([("url".to_owned(), nextcloud.url.clone()), ("user".to_owned(), nextcloud.user.clone())]),
+    );
+    cleanup.ids.push(local.id.clone());
+    cleanup.ids.push(remote.id.clone());
+    accounts.add(remote.clone(), Secrets::from([("pass".to_owned(), Secret::new(&nextcloud.pass))])).unwrap();
+    let rclone = Rclone::start(&common::sidecar(), &tmp.0.join("app")).unwrap();
+    let runs = Runs::new(tmp.0.join("data/runs"));
+    let plan = runs
+        .create(&accounts, Side { account: local.id.clone(), folder: String::new() }, Side { account: remote.id.clone(), folder: cleanup.folder.clone() })
+        .unwrap();
+
+    // The preview names exactly what nc-a refused in #4.
+    let built = preview::build(&rclone, &accounts, &plan).unwrap();
+    assert!(rclone.call("sync/copy", json!({"srcFs": format!("{}:", remote.id), "dstFs": format!("{}:x", local.id)})).is_err(), "the source is marked");
+    let mut predicted: Vec<&str> = built.affected.iter().map(|a| a.path.as_str()).collect();
+    predicted.sort();
+    let mut refused: Vec<String> = before
+        .iter()
+        .filter(|e| e.kind == 'f')
+        .filter(|e| REFUSED.iter().any(|(p, _)| if p.ends_with('/') { e.path.starts_with(p) && e.path.len() > 250 } else { e.path == *p }))
+        .map(|e| e.path.clone())
+        .collect();
+    refused.sort();
+    assert_eq!(predicted, refused);
+    let group = |g: Group| built.groups.iter().find(|s| s.group == g).map(|s| s.files).unwrap_or_default();
+    assert_eq!(group(Group::TooLong), 1);
+    assert_eq!(group(Group::Forbidden) + group(Group::Reserved), 13);
+    assert_eq!(built.groups.iter().find(|s| s.group == Group::Symlink).unwrap().items[0].path, "Verknüpfung");
+    assert_eq!(built.done_files, 0);
+
+    // With "_" for everything, all but the over-long name arrive.
+    let job = preview::job(&built, &Decisions { overwrite: false, forbidden: Fix::Underscore, reserved: Fix::Underscore });
+    assert_eq!(job.skipped, [(refused.iter().find(|p| p.len() > 250).unwrap().clone(), Group::TooLong)]);
+    let src_fs = accounts.fs(&local.id, "").unwrap();
+    let dst_fs = accounts.fs(&remote.id, &cleanup.folder).unwrap();
+    let bulk = rclone
+        .call_async(
+            "sync/copy",
+            json!({"srcFs": src_fs, "dstFs": dst_fs, "createEmptySrcDirs": true,
+                   "_config": {"IgnoreExisting": true, "Retries": 2, "LowLevelRetries": 1},
+                   "_filter": {"FilterRule": job.exclude}}),
+        )
+        .unwrap();
+    rclone.wait_job(bulk, Duration::from_millis(200)).unwrap();
+    for (from, to) in &job.renamed {
+        rclone
+            .call("operations/copyfile", json!({"srcFs": src_fs, "srcRemote": from, "dstFs": dst_fs, "dstRemote": to, "_config": {"IgnoreExisting": true}}))
+            .unwrap();
+    }
+    let (files, _) = listing(&rclone, &dst_fs);
+    let copied = before.iter().filter(|e| e.kind == 'f').count() - 1;
+    assert_eq!(files.len(), copied, "{:?}", files.keys().collect::<Vec<_>>());
+    for name in ["Verboten/Doppel_punkt.txt", "Verboten/CON_", "Verboten/aux_.txt", "Verboten/.htaccess_", "Verboten/Teil.part_", "Verboten/Punkt am Ende_"] {
+        assert!(files.contains_key(name), "{name} missing");
+    }
+
+    // A second preview finds everything done.
+    let again = preview::build(&rclone, &accounts, &plan).unwrap();
+    assert_eq!(again.done_files as usize, copied, "{:?}", again.groups);
+    assert_eq!(again.new_files, 0);
+    assert_eq!(common::snapshot(&src), before, "the source changed");
+}

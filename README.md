@@ -163,6 +163,28 @@ replaces the old app password.
 The steps of a move are listed in the sidebar; you can go back to an
 earlier one at any time. Umzug remembers your choice for the next time.
 
+### Look at the preview
+
+Before anything is copied, Umzug lists both sides and shows how many files
+there are, how much it will copy and how much space is free in the
+destination. Files that are already there (same size and date) are
+skipped. Then, for each kind of problem, you choose what happens; the
+recommended choice is preselected:
+
+- **Already in the destination, but different:** skip (recommended) or
+  overwrite.
+- **Characters the destination does not allow** (for example `: ? * " < >
+  |` on many Nextclouds, or a space or dot at the end): use similar
+  characters such as `：` (recommended), replace them with `_`, or do not
+  copy.
+- **Reserved names** such as `CON`, `aux.txt` or `.htaccess`: copy with an
+  `_` after the name (recommended) or do not copy.
+- **Names that are too long** (over 250 bytes on Nextcloud) and **symbolic
+  links** are not copied; the preview lists them.
+
+If there is not enough space, Umzug says how much is missing and does not
+start. Nothing is copied before you click **Start Copying**.
+
 ### Add a folder on your Mac
 
 A folder on your Mac can be the source or the destination of a move. It is

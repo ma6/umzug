@@ -13,6 +13,7 @@
   import PlacesList from "$lib/components/PlacesList.svelte";
   import ChooseStep from "$lib/components/ChooseStep.svelte";
   import PreviewStep from "$lib/components/PreviewStep.svelte";
+  import CopyStep from "$lib/components/CopyStep.svelte";
   import StepList from "$lib/components/StepList.svelte";
   import { wizard } from "$lib/wizard.svelte";
 
@@ -67,8 +68,10 @@
         <PlacesList />
       {:else if wizard.step === "choose"}
         <ChooseStep />
-      {:else}
+      {:else if wizard.step === "preview"}
         <PreviewStep />
+      {:else}
+        <CopyStep />
       {/if}
     </div>
   </main>

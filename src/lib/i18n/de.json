@@ -225,6 +225,80 @@
   },
   "preview": {
     "title": "Vorschau",
-    "intro": "Als Nächstes zeigt Umzug hier, was kopiert wird und was nicht geht."
+    "intro": "Bevor etwas kopiert wird, siehst du hier, was passiert und was nicht geht. Am Original ändert Umzug nichts.",
+    "loading": "Umzug schaut sich deine Dateien an …",
+    "loadingHint": "Bei vielen Dateien kann das einige Minuten dauern.",
+    "files": "{count} Dateien, {size}",
+    "files_one": "1 Datei, {size}",
+    "done": "{count} davon sind schon im Ziel und werden übersprungen.",
+    "done_one": "1 davon ist schon im Ziel und wird übersprungen.",
+    "copy": "Umzug kopiert {size}.",
+    "free": "Frei im Ziel: {size}.",
+    "freeUnknown": "Wie viel Platz im Ziel frei ist, sagt der Speicherort nicht.",
+    "noSpace": "Im Ziel ist nicht genug Platz: Umzug braucht {need}, frei sind {free}. Schaffe im Ziel Platz oder wähle einen kleineren Ordner und schau dann noch einmal.",
+    "nothing": "Alles ist schon im Ziel. Es gibt nichts zu kopieren.",
+    "allGood": "Keine Probleme: Alle Dateien lassen sich so kopieren, wie sie sind.",
+    "more": "… und {count} weitere",
+    "becomes": "wird zu",
+    "folderFiles": "Ordner mit {count} Dateien",
+    "folderFiles_one": "Ordner mit 1 Datei",
+    "start": "Kopieren starten",
+    "again": "Noch einmal ansehen",
+    "confirmed": "Deine Entscheidungen sind gespeichert.",
+    "recommended": "empfohlen",
+    "group": {
+      "existing": {
+        "title": "{count} Dateien gibt es im Ziel schon, aber anders",
+        "title_one": "1 Datei gibt es im Ziel schon, aber anders",
+        "text": "Im Ziel liegt jeweils eine Datei mit demselben Namen, aber anderer Größe oder anderem Datum.",
+        "skip": "Überspringen: Die Datei im Ziel bleibt, wie sie ist",
+        "overwrite": "Überschreiben: Die Datei im Ziel wird durch die aus der Quelle ersetzt"
+      },
+      "forbidden": {
+        "title": "{count} Dateien mit Zeichen, die das Ziel nicht erlaubt",
+        "title_one": "1 Datei mit Zeichen, die das Ziel nicht erlaubt",
+        "text": "Dein Ziel erlaubt manche Zeichen nicht in Namen, z. B. : ? * \" < > |, und keine Leerzeichen oder Punkte am Ende. Umzug kopiert diese Dateien mit geändertem Namen.",
+        "replace": "Ähnliche Zeichen verwenden, z. B. „：“ statt „:“",
+        "underscore": "Durch _ ersetzen",
+        "skip": "Nicht kopieren"
+      },
+      "reserved": {
+        "title": "{count} Dateien mit Namen, die das Ziel reserviert",
+        "title_one": "1 Datei mit einem Namen, den das Ziel reserviert",
+        "text": "Manche Namen sind im Ziel reserviert, z. B. CON, aux.txt oder .htaccess. Umzug kann sie mit einem _ dahinter kopieren.",
+        "underscore": "Mit _ dahinter kopieren, z. B. „aux_.txt“",
+        "skip": "Nicht kopieren"
+      },
+      "tooLong": {
+        "title": "{count} Dateien mit zu langem Namen",
+        "title_one": "1 Datei mit zu langem Namen",
+        "text": "Diese Namen sind länger, als das Ziel erlaubt. Umzug kopiert sie nicht. Kürze die Namen in der Quelle und starte den Umzug danach noch einmal: Umzug kopiert dann nur noch, was fehlt."
+      },
+      "symlink": {
+        "title": "{count} Verknüpfungen",
+        "title_one": "1 Verknüpfung",
+        "text": "Symbolische Links kopiert Umzug nicht. Liegen die Dateien, auf die sie zeigen, im gewählten Ordner, kopiert Umzug diese."
+      }
+    },
+    "error": {
+      "source": {
+        "notFound": "Den gewählten Ordner in der Quelle gibt es nicht mehr. Geh zurück und wähle ihn neu.",
+        "denied": "Die Anmeldung bei der Quelle ist abgelaufen. Geh zurück zu „Speicherorte“, entferne sie und verbinde sie neu.",
+        "unreachable": "Die Quelle antwortet nicht. Prüfe deine Internetverbindung und schau noch einmal.",
+        "unavailable": "Umzug ist noch nicht bereit. Warte einen Moment und schau noch einmal.",
+        "failed": "Die Quelle ließ sich nicht lesen. Schau noch einmal."
+      },
+      "dest": {
+        "notFound": "Den gewählten Ordner im Ziel gibt es nicht mehr. Geh zurück und wähle ihn neu.",
+        "denied": "Die Anmeldung beim Ziel ist abgelaufen. Geh zurück zu „Speicherorte“, entferne es und verbinde es neu.",
+        "unreachable": "Das Ziel antwortet nicht. Prüfe deine Internetverbindung und schau noch einmal.",
+        "unavailable": "Umzug ist noch nicht bereit. Warte einen Moment und schau noch einmal.",
+        "failed": "Das Ziel ließ sich nicht lesen. Schau noch einmal."
+      },
+      "missingRun": "Die Auswahl fehlt. Geh zurück und wähle noch einmal, was wohin soll.",
+      "unavailable": "Umzug ist noch nicht bereit. Warte einen Moment und schau noch einmal.",
+      "failed": "Die Vorschau hat nicht geklappt. Schau noch einmal."
+    },
+    "showItems": "Betroffene Dateien zeigen"
   }
 }

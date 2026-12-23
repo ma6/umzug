@@ -213,9 +213,33 @@ impl Runs {
         plans.pop()
     }
 
-    /// A run's folder.
+    /// A run's folder. Refuses IDs that are not Umzug's own.
     pub fn dir(&self, id: &str) -> PathBuf {
         self.dir.join(id)
+    }
+
+    fn file(&self, id: &str, name: &str) -> std::io::Result<PathBuf> {
+        let ok = id.starts_with("run-") && id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-');
+        if !ok {
+            return Err(std::io::Error::new(std::io::ErrorKind::InvalidInput, "not a run"));
+        }
+        Ok(self.dir.join(id).join(name))
+    }
+
+    /// A run's plan.
+    pub fn plan(&self, id: &str) -> std::io::Result<RunPlan> {
+        self.read(id, "plan.json")
+    }
+
+    /// Reads a JSON file of a run (`preview.json`, `decisions.json` …).
+    pub fn read<T: serde::de::DeserializeOwned>(&self, id: &str, name: &str) -> std::io::Result<T> {
+        let bytes = std::fs::read(self.file(id, name)?)?;
+        serde_json::from_slice(&bytes).map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e))
+    }
+
+    /// Writes a JSON file of a run atomically.
+    pub fn write<T: Serialize>(&self, id: &str, name: &str, value: &T) -> std::io::Result<()> {
+        write_atomic(&self.file(id, name)?, &serde_json::to_vec(value).expect("run file serialises"))
     }
 }
 
@@ -347,6 +371,12 @@ mod tests {
         assert_eq!(runs.latest(), Some(second.clone()));
         let saved: RunPlan = serde_json::from_slice(&std::fs::read(runs.dir(&second.id).join("plan.json")).unwrap()).unwrap();
         assert_eq!(saved, second);
+        assert_eq!(runs.plan(&second.id).unwrap(), second);
+        runs.write(&second.id, "decisions.json", &serde_json::json!({"overwrite": false})).unwrap();
+        let back: serde_json::Value = runs.read(&second.id, "decisions.json").unwrap();
+        assert_eq!(back["overwrite"], false);
+        assert!(runs.plan("../../etc").is_err());
+        assert!(runs.write("run-1/../x", "a.json", &1).is_err());
         assert!(matches!(runs.create(&f.accounts, side(&nc, ""), side(&nc, "x")), Err(RunError::Plan(PlanProblem::DestInsideSource))));
     }
 }

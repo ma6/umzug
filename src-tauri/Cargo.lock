@@ -4137,6 +4137,7 @@ dependencies = [
 name = "umzug"
 version = "0.1.0"
 dependencies = [
+ "icu_normalizer",
  "reqwest",
  "ring",
  "rustls",

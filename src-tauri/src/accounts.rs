@@ -380,6 +380,18 @@ impl Accounts {
         Ok(())
     }
 
+    /// A Nextcloud account's login, to ask the Nextcloud itself (its name
+    /// rules, see preview.rs). The app password comes from the keychain.
+    pub fn nextcloud_credentials(&self, id: &str) -> Result<crate::nextcloud::Credentials, AccountError> {
+        let account = self.get(id).filter(|a| a.kind == Kind::Nextcloud).ok_or_else(|| AccountError::NotFound(id.to_owned()))?;
+        let url = account.params.get("url").ok_or_else(|| AccountError::Invalid("url".into()))?;
+        let base = url.split("/remote.php/").next().unwrap_or(url);
+        let server = crate::nextcloud::normalize(base).map_err(|_| AccountError::Invalid("url".into()))?;
+        let login_name = account.params.get("user").cloned().ok_or_else(|| AccountError::Invalid("user".into()))?;
+        let app_password = self.store.get(id)?.and_then(|s| s.get("pass").cloned()).ok_or_else(|| AccountError::Invalid("pass".into()))?;
+        Ok(crate::nextcloud::Credentials { server, login_name, app_password })
+    }
+
     /// Hands an account to rclone unless it has it already.
     pub fn ensure_active(&self, rclone: &Rclone, id: &str) -> Result<(), AccountError> {
         if self.active.lock().expect("active lock").contains(id) {

@@ -3,6 +3,7 @@ pub mod http;
 mod menu;
 pub mod nextcloud;
 pub mod onedrive;
+pub mod preview;
 pub mod rclone;
 pub mod run;
 pub mod secrets;
@@ -442,6 +443,117 @@ async fn run_latest(runs: State<'_, RunsState>) -> Result<Option<run::RunPlan>, 
     blocking(move || Ok(runs.latest())).await
 }
 
+/// The preview as the interface sees it: counts, and per group the first
+/// items. The full preview stays in `runs/<id>/preview.json`.
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+struct PreviewView {
+    files: u64,
+    bytes: u64,
+    done_files: u64,
+    done_bytes: u64,
+    new_files: u64,
+    new_bytes: u64,
+    free: Option<u64>,
+    groups: Vec<preview::GroupSummary>,
+}
+
+/// How many items of a group the interface lists; the rest is counted.
+const PREVIEW_ITEMS: usize = 200;
+
+fn preview_error(error: preview::PreviewError) -> String {
+    match error {
+        preview::PreviewError::Source(reach) => format!("source.{}", key(reach)),
+        preview::PreviewError::Dest(reach) => format!("dest.{}", key(reach)),
+        other => key(other),
+    }
+}
+
+/// Lists both sides of a run and says what will happen. Only reads.
+/// Errors: `missingRun`, `failed`, or `source.<reach>` / `dest.<reach>`.
+#[tauri::command]
+async fn preview_build(
+    state: State<'_, AccountsState>,
+    rclone: State<'_, RcloneState>,
+    runs: State<'_, RunsState>,
+    run: String,
+) -> Result<PreviewView, String> {
+    let accounts = accounts_of(&state)?;
+    let runs = runs_of(&runs)?;
+    let rclone = rclone.get().map_err(|_| "unavailable".to_owned())?;
+    blocking(move || {
+        let plan = runs.plan(&run).map_err(|_| "missingRun".to_owned())?;
+        let preview = preview::build(&rclone, &accounts, &plan).map_err(preview_error)?;
+        runs.write(&run, "preview.json", &preview).map_err(|e| {
+            eprintln!("{e}");
+            "failed".to_owned()
+        })?;
+        let groups = preview
+            .groups
+            .iter()
+            .map(|g| preview::GroupSummary { items: g.items.iter().take(PREVIEW_ITEMS).cloned().collect(), ..g.clone() })
+            .collect();
+        Ok(PreviewView {
+            files: preview.files,
+            bytes: preview.bytes,
+            done_files: preview.done_files,
+            done_bytes: preview.done_bytes,
+            new_files: preview.new_files,
+            new_bytes: preview.new_bytes,
+            free: preview.free,
+            groups,
+        })
+    })
+    .await
+}
+
+/// What the decisions mean: bytes to copy, files skipped, and whether it
+/// fits.
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+struct JobView {
+    bytes: u64,
+    renamed: usize,
+    skipped: usize,
+    fits: bool,
+}
+
+/// Applies the person's decisions to the preview, without keeping them.
+#[tauri::command]
+async fn preview_decide(runs: State<'_, RunsState>, run: String, decisions: preview::Decisions) -> Result<JobView, String> {
+    let runs = runs_of(&runs)?;
+    blocking(move || {
+        let preview: preview::Preview = runs.read(&run, "preview.json").map_err(|_| "missingRun".to_owned())?;
+        let job = preview::job(&preview, &decisions);
+        let fits = preview.free.is_none_or(|free| job.bytes <= free);
+        Ok(JobView { bytes: job.bytes, renamed: job.renamed.len(), skipped: job.skipped.len(), fits })
+    })
+    .await
+}
+
+/// Confirms the decisions: keeps them and the job the copy will run.
+/// Refuses when the copy does not fit.
+#[tauri::command]
+async fn preview_confirm(runs: State<'_, RunsState>, run: String, decisions: preview::Decisions) -> Result<(), String> {
+    let runs = runs_of(&runs)?;
+    blocking(move || {
+        let preview: preview::Preview = runs.read(&run, "preview.json").map_err(|_| "missingRun".to_owned())?;
+        let job = preview::job(&preview, &decisions);
+        if preview.free.is_some_and(|free| job.bytes > free) {
+            return Err("noSpace".to_owned());
+        }
+        let keep = |name: &str, result: std::io::Result<()>| {
+            result.map_err(|e| {
+                eprintln!("{name}: {e}");
+                "failed".to_owned()
+            })
+        };
+        keep("decisions", runs.write(&run, "decisions.json", &decisions))?;
+        keep("job", runs.write(&run, "job.json", &job))
+    })
+    .await
+}
+
 /// The OneDrive login running in the browser, if any: its page and the
 /// flag that cancels it. The verifier stays in the login thread.
 #[derive(Default)]
@@ -627,7 +739,10 @@ pub fn run() {
             onedrive_login_cancel,
             folders_list,
             run_create,
-            run_latest
+            run_latest,
+            preview_build,
+            preview_decide,
+            preview_confirm
         ])
         .build(tauri::generate_context!())
         .expect("error while building tauri application")

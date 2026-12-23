@@ -113,6 +113,9 @@ auftauchen.
 | Was wohin | what goes where | Schritt 2: Quelle („Von“) und Ziel („Nach“) wählen |
 | Oberste Ebene | top level | der Anfang eines Speicherorts, ohne Unterordner; als Auswahl der Quelle „Alles“ |
 | Aus OneDrive | from OneDrive | Name des neuen Zielordners, Standard; nummeriert, falls es ihn gibt |
+| Vorschau | preview | Schritt 3: was kopiert wird, was schon da ist, was nicht geht; nichts startet ohne „Kopieren starten“ |
+| Überspringen | skip | nicht kopieren; im Ziel bleibt alles, wie es ist |
+| Ähnliche Zeichen | similar characters | Ersatz für Zeichen, die das Ziel nicht erlaubt, z. B. „：“ statt „:“ |
 | Bei Microsoft anmelden | sign in with Microsoft | Anmeldung für OneDrive im Browser; Umzug bittet nur ums Lesen |
 | Privates Microsoft-Konto | personal Microsoft account | Outlook.com, Hotmail, Live; nicht das Konto einer Firma, Schule oder Uni |
 | Speicherort | location | ein Konto oder ein Ordner auf deinem Mac, zwischen denen Umzug kopiert; Liste „Deine Speicherorte“ |

@@ -91,6 +91,7 @@ src/                     Oberfläche (SvelteKit, nur Client, kein SSR)
   lib/onedrive.svelte.ts OneDrive verbinden: Anmeldung bei Microsoft im Browser
   lib/wizard.svelte.ts   Schritte des Umzugs (Seitenleiste: StepList)
   lib/choose.svelte.ts   Was wohin: Quelle, Ziel, Ordner durchsuchen (FolderPicker)
+  lib/preview.svelte.ts  Vorschau: Umfang, Platz, Problemarten und die Wahl je Art
   lib/settings.svelte.ts Einstellungen (tauri-plugin-store, fensterübergreifend)
   lib/theme.ts           hell/dunkel nach dem System oder nach Wahl
   lib/platform.ts        Plattform-Erkennung und Verhaltensunterschiede
@@ -104,6 +105,7 @@ src-tauri/               Rust-Kern
   src/nextcloud.rs       Nextcloud finden, Login Flow v2, Konto und Regeln abfragen
   src/onedrive.rs        OneDrive: OAuth mit PKCE, Token, Graph nur lesend
   src/run.rs             Lauf: Quelle und Ziel prüfen, Plan in runs/<id>/, Ordner auflisten
+  src/preview.rs         Vorschau: beide Seiten lesen, Namensregeln, Umbenennen, Auftrag
   src/rclone/            rclone-Sidecar: Start, rc-Aufrufe, Allowlist (siehe unten)
   tests/rclone_daemon.rs echtes rclone gegen Temp-Ordner: kopieren, prüfen, ablehnen
   tests/e2e_local.rs     Ende-zu-Ende Ordner → Ordner mit den Testdateien
@@ -340,6 +342,39 @@ spätere nur über „Weiter“.
   über Kontogrenzen hinweg. Der Plan liegt dann in
   `runs/<id>/plan.json`; `run_latest` füllt die Auswahl beim nächsten Mal
   wieder aus.
+
+## Vorschau
+
+`src-tauri/src/preview.rs`, nur lesend auf beiden Seiten:
+
+- `preview_build(run)` markiert die Quelle als Quelle, listet beide Seiten
+  rekursiv (`operations/list` als Job, damit große Laufwerke nicht ins
+  Zeitlimit laufen; fehlt der Zielordner, ist er leer) und fragt den
+  freien Platz (`operations/about`). Bei Nextcloud holt sie die
+  Namensregeln aus den Capabilities (`nextcloud::describe` mit dem
+  App-Passwort aus dem Schlüsselbund, `Accounts::nextcloud_credentials`);
+  ein Ordner auf dem Mac erlaubt alles bis 255 Byte. Symbolische Links in
+  einer Quelle auf dem Mac findet `symlinks`. Das Ergebnis liegt in
+  `runs/<id>/preview.json`; die Oberfläche bekommt je Gruppe die ersten
+  200 Einträge.
+- **Vergleich:** Namen in NFC (`nfc`, `icu_normalizer` aus dem Baum).
+  Gleich groß und höchstens eine Sekunde Unterschied im Datum heißt
+  „schon da“. Eine umbenannte Datei gilt unter beiden möglichen neuen
+  Namen als schon da.
+- **Gruppen:** `existing` (im Ziel anders), `forbidden` (Zeichen, Leerzeichen
+  oder Punkt am Ende), `reserved` (`CON`, `aux.txt`, `.htaccess`, `.part`),
+  `tooLong` (über 250 Byte bei Nextcloud), `symlink` (nur Hinweis).
+- **Umbenennen** (`Rules::rename`): Ersatzzeichen wie bei rclone für
+  OneDrive (Vollbreite U+FF01–FF5E, `␠` und `．` am Ende, Steuerzeichen
+  U+2400 ff.) oder `_`; reservierte Namen bekommen `_` hinter den
+  Grundnamen (`aux_.txt`) oder ans Ende (`.htaccess_`, `CON_`). Passt der
+  neue Name nicht, wird die Datei übersprungen.
+- `preview_decide(run, decisions)` rechnet aus, wie viel kopiert wird und
+  ob es passt; `preview_confirm` speichert `decisions.json` und
+  `job.json` (`preview::Job`): Ausschlussregeln für das große `sync/copy`
+  (Glob-Zeichen maskiert, `glob_escape`), die einzeln umbenannt zu
+  kopierenden Dateien und die übersprungenen mit Grund. Passt es nicht,
+  lehnt sie ab (`noSpace`).
 
 ## Zugangsdaten
 

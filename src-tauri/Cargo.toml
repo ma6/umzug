@@ -35,6 +35,8 @@ url = "2"
 # OneDrive login (onedrive.rs): SHA-256 and random numbers for PKCE.
 # Already in the tree through rustls.
 ring = { version = "0.17", default-features = false }
+# Names in NFC for comparing (preview.rs). Already in the tree through url.
+icu_normalizer = { version = "2", default-features = false, features = ["compiled_data"] }
 
 # https://tauri.app/concept/size/#cargo-configuration
 [profile.release]

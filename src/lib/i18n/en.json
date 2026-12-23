@@ -225,6 +225,80 @@
   },
   "preview": {
     "title": "Preview",
-    "intro": "Next, Umzug shows here what will be copied and what cannot be."
+    "intro": "Before anything is copied, you see here what will happen and what cannot be done. Umzug changes nothing in the original.",
+    "loading": "Umzug is looking at your files…",
+    "loadingHint": "With many files this can take a few minutes.",
+    "files": "{count} files, {size}",
+    "files_one": "1 file, {size}",
+    "done": "{count} of them are already in the destination and are skipped.",
+    "done_one": "1 of them is already in the destination and is skipped.",
+    "copy": "Umzug copies {size}.",
+    "free": "Free in the destination: {size}.",
+    "freeUnknown": "The location does not say how much space is free.",
+    "noSpace": "There is not enough space in the destination: Umzug needs {need}, {free} is free. Make room in the destination or choose a smaller folder, then look again.",
+    "nothing": "Everything is already in the destination. There is nothing to copy.",
+    "allGood": "No problems: all files can be copied as they are.",
+    "more": "… and {count} more",
+    "becomes": "becomes",
+    "folderFiles": "Folder with {count} files",
+    "folderFiles_one": "Folder with 1 file",
+    "start": "Start Copying",
+    "again": "Look Again",
+    "confirmed": "Your choices are saved.",
+    "recommended": "recommended",
+    "group": {
+      "existing": {
+        "title": "{count} files are already in the destination, but different",
+        "title_one": "1 file is already in the destination, but different",
+        "text": "The destination has a file with the same name, but a different size or date.",
+        "skip": "Skip: the file in the destination stays as it is",
+        "overwrite": "Overwrite: the file in the destination is replaced by the one from the source"
+      },
+      "forbidden": {
+        "title": "{count} files with characters the destination does not allow",
+        "title_one": "1 file with characters the destination does not allow",
+        "text": "Your destination does not allow some characters in names, for example : ? * \" < > |, and no spaces or dots at the end. Umzug copies these files with a changed name.",
+        "replace": "Use similar characters, for example “：” instead of “:”",
+        "underscore": "Replace with _",
+        "skip": "Do not copy"
+      },
+      "reserved": {
+        "title": "{count} files with names the destination reserves",
+        "title_one": "1 file with a name the destination reserves",
+        "text": "Some names are reserved in the destination, for example CON, aux.txt or .htaccess. Umzug can copy them with an _ after the name.",
+        "underscore": "Copy with _ after the name, for example “aux_.txt”",
+        "skip": "Do not copy"
+      },
+      "tooLong": {
+        "title": "{count} files with names that are too long",
+        "title_one": "1 file with a name that is too long",
+        "text": "These names are longer than the destination allows. Umzug does not copy them. Shorten the names in the source and start the move again: Umzug then copies only what is missing."
+      },
+      "symlink": {
+        "title": "{count} symbolic links",
+        "title_one": "1 symbolic link",
+        "text": "Umzug does not copy symbolic links. If the files they point to are in the chosen folder, Umzug copies those."
+      }
+    },
+    "error": {
+      "source": {
+        "notFound": "The chosen folder in the source no longer exists. Go back and choose it again.",
+        "denied": "The sign-in to the source has expired. Go back to “Locations”, remove it and connect it again.",
+        "unreachable": "The source does not answer. Check your internet connection and look again.",
+        "unavailable": "Umzug is not ready yet. Wait a moment and look again.",
+        "failed": "The source could not be read. Look again."
+      },
+      "dest": {
+        "notFound": "The chosen folder in the destination no longer exists. Go back and choose it again.",
+        "denied": "The sign-in to the destination has expired. Go back to “Locations”, remove it and connect it again.",
+        "unreachable": "The destination does not answer. Check your internet connection and look again.",
+        "unavailable": "Umzug is not ready yet. Wait a moment and look again.",
+        "failed": "The destination could not be read. Look again."
+      },
+      "missingRun": "The choice is missing. Go back and choose again what goes where.",
+      "unavailable": "Umzug is not ready yet. Wait a moment and look again.",
+      "failed": "The preview did not work. Look again."
+    },
+    "showItems": "Show affected files"
   }
 }
