@@ -133,10 +133,11 @@ packaging/homebrew/      Vorlage des Homebrew-Casks
 false` und wird in `setup` über `create_main_window` gebaut, damit Rust die
 Vibrancy (`NSVisualEffectMaterial::Sidebar`) anlegen kann. Einstellungen und
 „Über“ öffnet Rust (`open_settings`, `open_about`); den übersetzten Titel
-gibt die Oberfläche mit. Kommt der Befehl aus dem nativen Menü, schickt Rust
-`menu://open-settings` bzw. `menu://open-about` ans Hauptfenster, das dann
-mit Titel öffnet. Neue Fenster brauchen ihr Label in
-`capabilities/default.json`.
+gibt die Oberfläche mit. Auf dem Mac steht er nicht in der Titelleiste
+(`hidden_title`), nur im Menü „Fenster“ und für VoiceOver. Kommt der Befehl
+aus dem nativen Menü, schickt Rust `menu://open-settings` bzw.
+`menu://open-about` ans Hauptfenster, das dann mit Titel öffnet. Neue
+Fenster brauchen ihr Label in `capabilities/default.json`.
 
 **Befehle und Hauptthread:**
 - Ein `#[tauri::command]` ohne `async` läuft auf dem Hauptthread, und solange
