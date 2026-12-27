@@ -197,6 +197,32 @@ Rückfrage durchziehen — fetch, rebase, push, ggf. Branch aufräumen.
 
 ---
 
+## 8. In alle Apps
+
+Die Apps stammen aus der Vorlage `ma6/tauri-mac-template`. Was nichts mit
+der Fachlogik einer App zu tun hat (Fenster, Menü, Styles, Skripte, Update,
+diese Regeln), gehört in alle. Die Vorlage ist die Drehscheibe, nie direkt
+von App zu App:
+
+```
+App → Vorlage → alle anderen Apps
+```
+
+- **Auslöser:** Ich sage „in alle Apps“. Sonst fragt Claude am Ende eines
+  Tickets einmal nach, wenn die Änderung dafür infrage kommt.
+- **Ablauf:** Erst hier fertigstellen und committen. Dann im Ordner der
+  Vorlage (neben den Apps) `scripts/vorlage.sh nehmen <app> <commit>`,
+  prüfen, committen, pushen. Dann je App `scripts/vorlage.sh geben <app>`,
+  prüfen, `scripts/vorlage.sh erledigt <app> <commit>`, committen, pushen.
+- **Je Repo ein Ticket** und die üblichen Tests. Der Commit in der App nennt
+  im Body `Vorlage: ma6/tauri-mac-template@<commit>`.
+- `.vorlage` nennt den Stand, bis zu dem die App abgeglichen ist;
+  `scripts/vorlage.sh status` zeigt, was fehlt. Bewusst Ausgelassenes wird
+  auch abgehakt, mit Grund im Commit.
+- Ein Repo mit fremden offenen Änderungen wird ausgelassen und gemeldet.
+
+---
+
 ## Kurzfassung
 
 1. `gh issue list` → Ticket da? Sonst `gh issue create` (User Story).
@@ -210,3 +236,4 @@ Rückfrage durchziehen — fetch, rebase, push, ggf. Branch aufräumen.
 7. `git fetch` → `git rebase origin/main` → `git push origin main`.
 8. Branch (falls nötig) danach lokal + remote löschen.
 9. Am Ende der Sequenz: Deploy einmal anbieten, nur nach Zustimmung.
+10. Betrifft es alle Apps: über die Vorlage weitergeben (Abschnitt 8).

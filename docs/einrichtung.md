@@ -16,7 +16,8 @@ Rust-Crate, Kennung `com.martin-gude.<slug>`, Repo `ma6/<slug>`, Cask,
 Schlüsselbund-Einträge `<slug>-updater-key`/`-password`,
 `<SLUG>_SIGNING_IDENTITY`), gibt der App einen eigenen Dev-Port (damit
 zwei Apps gleichzeitig in `tauri dev` laufen können), benennt Dateien um, setzt `README.app.md` als
-`README.md` ein und löscht sich selbst.
+`README.md` ein, merkt sich in `.vorlage` den Stand der Vorlage
+(`docs/workflow.md`, Abschnitt 8) und löscht sich selbst.
 
 **Die Kennung (`identifier`) vor dem ersten Release festlegen:** Sie
 bestimmt, wo Einstellungen und Daten liegen. Später ändern heißt Ordner
