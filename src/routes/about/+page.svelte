@@ -7,7 +7,7 @@
   import { LogicalSize } from "@tauri-apps/api/dpi";
   import { getCurrentWindow } from "@tauri-apps/api/window";
   import { openUrl } from "@tauri-apps/plugin-opener";
-  import { t } from "$lib/i18n/index.svelte";
+  import { i18n, t } from "$lib/i18n/index.svelte";
   import { REPO_URL, WEBSITE_URL } from "$lib/links";
 
   type Kind = "license" | "notices";
@@ -30,6 +30,8 @@
   /** Height while a licence text is shown; the user may make it taller. */
   const OPEN_HEIGHT = 640;
   let page: HTMLElement;
+  /** Title bar, which macOS counts into the window's inner height. */
+  let titleBar: number | null = null;
 
   // Compact while only the facts are shown, taller with a licence text.
   async function fitWindow() {
@@ -37,13 +39,18 @@
     await tick();
     const win = getCurrentWindow();
     const size = (await win.innerSize()).toLogical(await win.scaleFactor());
-    const height = shown ? Math.max(size.height, OPEN_HEIGHT) : Math.ceil(page.scrollHeight);
-    if (Math.abs(size.height - height) > 1) await win.setSize(new LogicalSize(size.width, height));
+    // Measured once, before the first resize: later innerHeight may lag behind.
+    titleBar ??= Math.max(0, size.height - window.innerHeight);
+    const height = shown ? Math.max(size.height, OPEN_HEIGHT) : Math.ceil(page.offsetHeight + titleBar);
+    // Always set: another run may have changed the size since it was read.
+    await win.setSize(new LogicalSize(size.width, height));
   }
 
   $effect(() => {
     void shown;
     void version;
+    // The language arrives after the first paint and may change later.
+    void i18n.locale;
     void fitWindow();
   });
 
