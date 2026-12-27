@@ -214,6 +214,9 @@ App → Vorlage → alle anderen Apps
   Vorlage (neben den Apps) `scripts/vorlage.sh nehmen <app> <commit>`,
   prüfen, committen, pushen. Dann je App `scripts/vorlage.sh geben <app>`,
   prüfen, `scripts/vorlage.sh erledigt <app> <commit>`, committen, pushen.
+- **Fertig ist es erst, wenn jede App es hat:** `scripts/vorlage.sh status`
+  nennt dann für keine App mehr etwas. In der Vorlage liegen lassen zählt
+  nicht.
 - **Je Repo ein Ticket** und die üblichen Tests. Der Commit in der App nennt
   im Body `Vorlage: ma6/tauri-mac-template@<commit>`.
 - `.vorlage` nennt den Stand, bis zu dem die App abgeglichen ist;
