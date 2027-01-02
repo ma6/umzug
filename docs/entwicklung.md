@@ -209,6 +209,13 @@ Buttons. Gibt es zu einem Eintrag Details, wird die Zeile ein `.row--link`
 mit `.chevron` und öffnet eine Unterseite. Keine eigenen Kästen und
 Innenränder in den Bereichen.
 
+**Switch oder Checkbox:** Eine Einstellung, die etwas ein- oder
+ausschaltet, ist ein Switch wie in den macOS-Systemeinstellungen:
+`<input type="checkbox" class="switch" role="switch">`, Stil in `base.css`.
+Es bleibt eine native Checkbox, also gehen Leertaste, `checked` und
+VoiceOver („Schalter, ein“) wie gewohnt. Checkboxen bleiben für eine
+Auswahl aus mehreren und für Dialoge.
+
 **Farbschema und Sprache:** `colourScheme` (`system`/`light`/`dark`) und
 `uiLanguage` (`system`/`de`/`en`), Standard jeweils „System“. `theme.ts`
 setzt `data-theme` und das native Fenster-Theme (`setTheme`, `null` =

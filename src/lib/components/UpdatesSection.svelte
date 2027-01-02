@@ -71,6 +71,8 @@
       <input
         id="updates-auto"
         type="checkbox"
+        class="switch"
+        role="switch"
         checked={settings.checkForUpdates}
         aria-describedby="updates-auto-hint"
         onchange={(e) => setSetting("checkForUpdates", e.currentTarget.checked)}
@@ -85,6 +87,8 @@
       <input
         id="updates-install"
         type="checkbox"
+        class="switch"
+        role="switch"
         checked={settings.checkForUpdates && settings.installUpdates}
         disabled={!settings.checkForUpdates}
         aria-describedby="updates-install-hint"
