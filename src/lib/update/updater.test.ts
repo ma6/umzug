@@ -5,6 +5,7 @@ import { t } from "../i18n/index.svelte";
 
 function handle(version = "0.4.0", fail?: Error): UpdateHandle & { installed: boolean } {
   return {
+    rid: 7,
     version,
     installed: false,
     async download(onEvent: (event: DownloadEvent) => void) {
@@ -23,6 +24,9 @@ function handle(version = "0.4.0", fail?: Error): UpdateHandle & { installed: bo
 
 function setup(overrides: Partial<UpdaterDeps> = {}) {
   const deps: UpdaterDeps = {
+    automatic: () => false,
+    prepare: vi.fn(async () => true),
+    discard: vi.fn(async () => {}),
     check: vi.fn(async () => null),
     relaunch: vi.fn(async () => {}),
     confirm: vi.fn(async () => true),
@@ -107,6 +111,80 @@ describe("Updater.install", () => {
     await updater.install();
     expect(updater.phase).toEqual({ name: "failed", version: "0.4.0", message: t("update.error.readOnly") });
     expect(deps.relaunch).not.toHaveBeenCalled();
+  });
+});
+
+describe("Updater with automatic updates", () => {
+  const found = { automatic: () => true, check: async () => handle("0.4.0") };
+
+  it("prepares a found update and leaves the restart alone", async () => {
+    const { updater, deps } = setup(found);
+    await updater.check(true);
+    expect(deps.prepare).toHaveBeenCalledWith(7);
+    expect(updater.phase).toEqual({ name: "prepared", version: "0.4.0" });
+    expect(deps.relaunch).not.toHaveBeenCalled();
+  });
+
+  it("only offers it when switched off, or after a check by hand", async () => {
+    const off = setup({ ...found, automatic: () => false });
+    await off.updater.check(true);
+    expect(off.deps.prepare).not.toHaveBeenCalled();
+    const hand = setup(found);
+    await hand.updater.check(false);
+    expect(hand.deps.prepare).not.toHaveBeenCalled();
+    expect(hand.updater.phase.name).toBe("available");
+  });
+
+  it("offers it when it can only be installed by hand or the download fails", async () => {
+    for (const prepare of [async () => false, async () => Promise.reject(new Error("offline"))]) {
+      const { updater } = setup({ ...found, prepare });
+      await updater.check(true);
+      expect(updater.phase).toEqual({ name: "available", version: "0.4.0" });
+    }
+  });
+
+  it("restarts on request without downloading again, and asks first", async () => {
+    const update = handle();
+    const confirm = vi.fn(async () => false);
+    const { updater, deps } = setup({ ...found, check: async () => update, confirm });
+    updater.beforeRestart = vi.fn(async () => {});
+    updater.busy = () => "unsaved";
+    await updater.check(true);
+    await updater.install();
+    expect(deps.relaunch).not.toHaveBeenCalled();
+    expect(updater.phase.name).toBe("prepared");
+    confirm.mockResolvedValue(true);
+    await updater.install();
+    expect(updater.beforeRestart).toHaveBeenCalled();
+    expect(deps.relaunch).toHaveBeenCalledTimes(1);
+    expect(update.installed).toBe(false);
+  });
+
+  it("discards it when switched off, also during the download", async () => {
+    let on = true;
+    let finish = (_: boolean) => {};
+    const prepare = () => new Promise<boolean>((resolve) => (finish = resolve));
+    const { updater, deps } = setup({ ...found, automatic: () => on, prepare });
+    const checking = updater.check(true);
+    await vi.waitFor(() => expect(updater.phase.name).toBe("preparing"));
+    on = false;
+    await updater.automaticChanged();
+    finish(true);
+    await checking;
+    expect(deps.discard).toHaveBeenCalled();
+    expect(updater.phase).toEqual({ name: "available", version: "0.4.0" });
+  });
+
+  it("waits for the download when asked to install meanwhile", async () => {
+    let finish = (_: boolean) => {};
+    const prepare = () => new Promise<boolean>((resolve) => (finish = resolve));
+    const { updater, deps } = setup({ ...found, prepare });
+    void updater.check(true);
+    await vi.waitFor(() => expect(updater.phase.name).toBe("preparing"));
+    const installing = updater.installRequested();
+    finish(true);
+    await installing;
+    expect(deps.relaunch).toHaveBeenCalledTimes(1);
   });
 });
 

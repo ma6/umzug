@@ -2,12 +2,12 @@
   // Main window: sidebar on the macOS vibrancy material, content on an
   // opaque surface. Opens Settings and About for the native menu, because
   // only the frontend knows the translated window titles.
-  import { onMount } from "svelte";
+  import { onMount, untrack } from "svelte";
   import { invoke, isTauri } from "@tauri-apps/api/core";
   import { listen } from "@tauri-apps/api/event";
   import { getCurrentWindow } from "@tauri-apps/api/window";
   import { t } from "$lib/i18n/index.svelte";
-  import { loadSettings, settings } from "$lib/settings.svelte";
+  import { loadSettings, settings, settingsMeta } from "$lib/settings.svelte";
   import { UPDATE_FOUND, UPDATE_INSTALL, updater } from "$lib/update/updater.svelte";
   import UpdateNotice from "$lib/components/UpdateNotice.svelte";
   import PlacesList from "$lib/components/PlacesList.svelte";
@@ -59,6 +59,13 @@
       if (settings.checkForUpdates && !import.meta.env.DEV) void updater.check(true);
     });
     return () => stops.forEach((stop) => void stop.then((f) => f()));
+  });
+
+  // Switched on or off in the settings, maybe with an update under way.
+  const automaticUpdates = $derived(settings.checkForUpdates && settings.installUpdates);
+  $effect(() => {
+    void automaticUpdates;
+    if (settingsMeta.loaded) untrack(() => void updater.automaticChanged());
   });
 
   // A restart for an update pauses the move first; it goes on afterwards.

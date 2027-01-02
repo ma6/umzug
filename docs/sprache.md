@@ -109,6 +109,7 @@ auftauchen.
 | Sprache der Oberfläche | interface language | die Sprache der App selbst; Standard „System“ |
 | Update | update | eine neue Version der App, die sie selbst lädt und installiert |
 | Nach Updates suchen | check for updates | bei GitHub nach einer neuen Version fragen; beim Start oder mit „Jetzt suchen“ |
+| Updates automatisch installieren | install updates automatically | im Hintergrund laden, beim Beenden installieren |
 | Neuerungen | what’s new | die Release-Notes einer Version auf GitHub |
 | Drittlizenzen | third-party licences | Lizenzen aller mitgelieferten Software, im Fenster „Über“ |
 | Cloud-Speicher | cloud storage provider | ein Anbieter wie OneDrive, Nextcloud, Dropbox oder Google Drive |

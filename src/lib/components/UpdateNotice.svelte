@@ -14,10 +14,10 @@
   }
 </script>
 
-{#if update.name === "available" || update.name === "downloading" || update.name === "ready" || (update.name === "failed" && update.version)}
+{#if update.name === "available" || update.name === "prepared" || update.name === "downloading" || update.name === "ready" || (update.name === "failed" && update.version)}
   <section class="update" aria-labelledby="sidebar-update-title">
     <h2 id="sidebar-update-title" class="update__title">
-      {t("update.available", { version: update.version ?? "" })}
+      {t(update.name === "prepared" ? "update.onQuit" : "update.available", { version: update.version ?? "" })}
     </h2>
     {#if update.name === "downloading"}
       <p class="update__state text-secondary">
@@ -35,7 +35,7 @@
       {/if}
       <div class="update__actions">
         <button class="button" type="button" onclick={() => void updater.install()}>
-          {update.name === "failed" ? t("update.retry") : t("update.install")}
+          {t(update.name === "failed" ? "update.retry" : update.name === "prepared" ? "update.restartNow" : "update.install")}
         </button>
         <a href={RELEASES_URL} title={t("about.opensInBrowser")} onclick={openNotes}>{t("update.notes")}</a>
       </div>

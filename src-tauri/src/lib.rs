@@ -10,6 +10,7 @@ pub mod report;
 pub mod run;
 pub mod secrets;
 mod share;
+mod update;
 pub mod verify;
 
 use std::sync::{Arc, Mutex};
@@ -1042,6 +1043,7 @@ pub fn run() {
         .manage(OneDriveLogin::default())
         .manage(CopyState::default())
         .manage(QuitAllowed::default())
+        .manage(update::Prepared::default())
         .setup(|app| {
             app.manage(load_accounts(app.handle()));
             app.manage(RunsState(app.path().app_data_dir().ok().map(|dir| Arc::new(run::Runs::new(dir.join("runs"))))));
@@ -1105,7 +1107,9 @@ pub fn run() {
             report_view,
             report_save,
             report_share,
-            app_quit
+            app_quit,
+            update::update_prepare,
+            update::update_discard
         ])
         .build(tauri::generate_context!())
         .expect("error while building tauri application")
@@ -1126,6 +1130,8 @@ pub fn run() {
                 if let RcloneStatus::Ready(rclone) = status {
                     rclone.stop();
                 }
+                // Last of all: rclone is part of the bundle.
+                update::install_prepared(app);
             }
         });
 }

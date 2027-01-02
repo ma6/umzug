@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Settings › Updates: check at launch, the installed version and a
+  // Settings › Updates: check at launch, installing by itself, the installed version and a
   // check by hand. "Install" hands over to the main window: only it
   // knows about running and unsaved work and asks before the restart.
   import { onMount } from "svelte";
@@ -45,6 +45,8 @@
       case "current":
         return t("update.upToDate");
       case "available":
+      case "preparing":
+      case "prepared":
       case "downloading":
       case "ready":
         return `${t("update.available", { version: phase.version })}.`;
@@ -72,6 +74,21 @@
         checked={settings.checkForUpdates}
         aria-describedby="updates-auto-hint"
         onchange={(e) => setSetting("checkForUpdates", e.currentTarget.checked)}
+      />
+    </li>
+
+    <li class="row">
+      <div class="row__text">
+        <label class="row__label" for="updates-install">{t("update.installAuto.label")}</label>
+        <p class="row__hint" id="updates-install-hint">{t("update.installAuto.hint")}</p>
+      </div>
+      <input
+        id="updates-install"
+        type="checkbox"
+        checked={settings.checkForUpdates && settings.installUpdates}
+        disabled={!settings.checkForUpdates}
+        aria-describedby="updates-install-hint"
+        onchange={(e) => setSetting("installUpdates", e.currentTarget.checked)}
       />
     </li>
 

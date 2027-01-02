@@ -119,12 +119,18 @@
       "label": "Check for updates at launch",
       "hint": "Umzug asks GitHub for the latest version. Nothing about you is sent."
     },
+    "installAuto": {
+      "label": "Install updates automatically",
+      "hint": "Umzug downloads new versions in the background and installs them when you quit."
+    },
     "current": "Installed: version {version}",
     "checkNow": "Check Now",
     "checking": "Checking for updates…",
     "upToDate": "Umzug is up to date.",
     "available": "Version {version} is available",
     "install": "Install",
+    "onQuit": "Version {version} will be installed when you quit",
+    "restartNow": "Restart Now",
     "notes": "What’s New",
     "downloading": "Downloading version {version}… {percent}",
     "restarting": "Update installed. Umzug restarts.",

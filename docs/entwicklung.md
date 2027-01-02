@@ -103,6 +103,7 @@ static/theme-init.js     setzt Theme, Plattform und Sprache vor dem ersten Zeich
 src-tauri/               Rust-Kern
   src/lib.rs             Fenster, Plugins, Befehle
   src/menu.rs            natives Menü, übersetzt
+  src/update.rs          Updates, die sich beim Beenden selbst installieren
   src/http.rs            HTTP-Client für eigene Aufrufe (Zertifikate von macOS)
   src/nextcloud.rs       Nextcloud finden, Login Flow v2, Konto und Regeln abfragen
   src/onedrive.rs        OneDrive: Anmeldung über rclone, Graph nur lesend
@@ -233,7 +234,21 @@ Ursache erklärt (aus der `.dmg` gestartet, fehlende Rechte, Signatur). „Jetzt
 suchen“ in den Einstellungen schickt bei einem Fund `update://found`,
 „Installieren“ schickt `update://install` ans Hauptfenster (es kommt nach
 vorn und installiert mit derselben Nachfrage) und schließt die
-Einstellungen. Schlüssel, `latest.json` und Release: siehe
+Einstellungen.
+
+Mit `installUpdates` (Standard an, wirkt nur zusammen mit `checkForUpdates`)
+installieren sich Updates selbst: Die stille Suche im Hauptfenster gibt den
+Fund an `update_prepare` (`update.rs`), das ihn im Hintergrund lädt, prüft und
+im Speicher hält (Zustände `preparing`, `prepared`). `install_prepared` ersetzt
+die App bei `RunEvent::Exit`, als Letztes nach dem eigenen Aufräumen der App;
+„Jetzt neu starten“ löst nur den Neustart aus. Es kommt nie ein Passwortdialog:
+Darf die App sich nicht selbst ersetzen, bleibt es beim Hinweis mit
+„Installieren“. Scheitert das Installieren beim Beenden, steht die Version in
+`update-failed.txt` im Datenordner und wird nur noch von Hand angeboten.
+Ausschalten verwirft das Geladene (`update_discard`). Nur macOS. Will eine App
+einen anderen Zeitpunkt, ruft sie `install_prepared` bzw. den Neustart dort auf.
+
+Schlüssel, `latest.json` und Release: siehe
 [build.md](build.md#updates).
 
 ## rclone steuern

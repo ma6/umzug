@@ -1,13 +1,16 @@
 // Updates: at launch the app asks GitHub for a newer version and shows
 // a quiet notice in the sidebar. Installing downloads the signed archive,
 // replaces the app and starts it again. The plugin checks the signature.
+// With "install automatically" the main window has the update downloaded
+// in the background (src-tauri/src/update.rs); it is installed on quit.
 
-import { isTauri } from "@tauri-apps/api/core";
+import { invoke, isTauri } from "@tauri-apps/api/core";
 import { ask } from "@tauri-apps/plugin-dialog";
 import { relaunch } from "@tauri-apps/plugin-process";
 import { check, type DownloadEvent } from "@tauri-apps/plugin-updater";
 import { announce } from "../announcer.svelte";
 import { t } from "../i18n/index.svelte";
+import { settings } from "../settings.svelte";
 
 /** Sent to the main window when a check by hand in the settings found one. */
 export const UPDATE_FOUND = "update://found";
@@ -20,6 +23,10 @@ export type UpdatePhase =
   /** Only after a check by hand: nothing newer. */
   | { name: "current" }
   | { name: "available"; version: string }
+  /** Downloading in the background; nothing to see yet. */
+  | { name: "preparing"; version: string }
+  /** Downloaded; installed on quit. */
+  | { name: "prepared"; version: string }
   | { name: "downloading"; version: string; ratio: number | null }
   /** Installed; the app starts again. */
   | { name: "ready"; version: string }
@@ -27,6 +34,8 @@ export type UpdatePhase =
 
 /** What the plugin's Update offers, as far as the app uses it. */
 export interface UpdateHandle {
+  /** The plugin's number for it, to hand it to the Rust side. */
+  rid: number;
   version: string;
   download(onEvent: (event: DownloadEvent) => void): Promise<void>;
   install(): Promise<void>;
@@ -37,6 +46,12 @@ export interface UpdateHandle {
 export type Busy = "running" | "unsaved" | null;
 
 export interface UpdaterDeps {
+  /** Whether updates install themselves, by the settings. */
+  automatic(): boolean;
+  /** Downloads it for installing on quit; false if only by hand. */
+  prepare(rid: number): Promise<boolean>;
+  /** Forgets a prepared update. */
+  discard(): Promise<void>;
   check(): Promise<UpdateHandle | null>;
   relaunch(): Promise<void>;
   /** Asks before restarting; true means restart anyway. */
@@ -55,6 +70,7 @@ export function failureMessage(error: unknown): string {
 export class Updater {
   phase = $state<UpdatePhase>({ name: "idle" });
   private update: UpdateHandle | null = null;
+  private preparing: Promise<void> | null = null;
 
   /** What may not be lost by a restart; set by the main window. */
   busy: () => Busy = () => null;
@@ -71,9 +87,46 @@ export class Updater {
   /**
    * Asks for a newer version. Quiet at launch: a failure there (offline,
    * GitHub unreachable) shows nothing. By hand it says what came out.
+   * Only the main window checks quietly, so only it prepares the update.
    */
   async check(quiet: boolean): Promise<void> {
+    await this.look(quiet);
+    if (quiet && this.phase.name === "available" && this.deps.automatic()) await this.prepare();
+  }
+
+  /** The switch for automatic updates changed (main window). */
+  async automaticChanged(): Promise<void> {
+    const p = this.phase;
+    if (this.deps.automatic()) {
+      if (p.name === "available") await this.prepare();
+      return;
+    }
+    if (p.name === "preparing" || p.name === "prepared") this.phase = { name: "available", version: p.version };
+    await this.deps.discard().catch(() => {});
+  }
+
+  /** Has the update downloaded; if that fails the notice offers it. */
+  private prepare(): Promise<void> {
+    const update = this.update;
+    if (!update) return Promise.resolve();
+    const { version } = update;
+    this.phase = { name: "preparing", version };
+    const run = async () => {
+      const done = await this.deps.prepare(update.rid).catch((error) => {
+        console.warn("update not prepared", error);
+        return false;
+      });
+      // Switched off meanwhile.
+      if (this.phase.name !== "preparing") return;
+      this.phase = { name: done ? "prepared" : "available", version };
+      announce(t(done ? "update.onQuit" : "update.available", { version }));
+    };
+    return (this.preparing = run());
+  }
+
+  private async look(quiet: boolean): Promise<void> {
     const p = this.phase.name;
+    if (p === "preparing" || p === "prepared") return;
     if (p === "checking" || p === "downloading" || p === "ready") return;
     // Already offered: a quiet check again (from the settings) changes nothing.
     if (quiet && (p === "available" || p === "failed") && this.update) return;
@@ -84,7 +137,7 @@ export class Updater {
       this.update = update;
       if (update) {
         this.phase = { name: "available", version: update.version };
-        announce(t("update.available", { version: update.version }));
+        if (!quiet || !this.deps.automatic()) announce(t("update.available", { version: update.version }));
       } else {
         this.phase = quiet ? { name: "idle" } : { name: "current" };
       }
@@ -99,18 +152,32 @@ export class Updater {
    * yet (no check at launch), so it looks first, then installs as usual.
    */
   async installRequested(): Promise<void> {
-    if (!this.update) await this.check(true);
+    if (!this.update) await this.look(true);
+    if (this.phase.name === "preparing") await this.preparing;
     await this.install();
   }
 
-  /** Downloads, installs and restarts; asks first if work would be lost. */
+  /**
+   * Downloads, installs and restarts; asks first if work would be lost.
+   * A prepared update only needs the restart, which installs it.
+   */
   async install(): Promise<void> {
     const update = this.update;
     const p = this.phase;
-    if (!update || (p.name !== "available" && p.name !== "failed")) return;
+    if (!update || (p.name !== "available" && p.name !== "prepared" && p.name !== "failed")) return;
     const busy = this.busy();
     if (busy && !(await this.deps.confirm(busy))) return;
     const version = update.version;
+    if (p.name === "prepared") {
+      try {
+        await this.beforeRestart();
+        announce(t("update.restarting"));
+        await this.deps.relaunch();
+      } catch (error) {
+        console.warn("restart failed", error);
+      }
+      return;
+    }
     this.phase = { name: "downloading", version, ratio: null };
     announce(t("update.downloading", { version, percent: "" }).trim());
     try {
@@ -138,6 +205,9 @@ export class Updater {
 }
 
 const tauriDeps: UpdaterDeps = {
+  automatic: () => settings.checkForUpdates && settings.installUpdates,
+  prepare: (rid) => invoke<boolean>("update_prepare", { rid }),
+  discard: () => (isTauri() ? invoke("update_discard") : Promise.resolve()),
   check: () => (isTauri() ? check() : Promise.resolve(null)),
   relaunch,
   confirm: (busy) =>
